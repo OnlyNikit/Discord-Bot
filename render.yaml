@@ -1,0 +1,24 @@
+# Render Blueprint: GitHub repo connect karke "New > Blueprint" se deploy karo.
+services:
+  - type: web
+    name: codemate-bot
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: CLIENT_ID
+        sync: false
+      - key: GUILD_ID
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: WELCOME_CHANNEL_ID
+        sync: false
+      - key: RULES_CHANNEL_ID
+        sync: false
