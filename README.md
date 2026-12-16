@@ -166,7 +166,8 @@ Local pe ye `.env` file mein, hosting pe dashboard ke Environment section mein.
 | `MongooseServerSelectionError` | Atlas → Network Access mein `0.0.0.0/0` add karo, aur connection string check karo. |
 | `bad auth` ya `Authentication failed` | Atlas user ka password galat hai, ya `<password>` replace nahi kiya. |
 | Slash commands Discord mein nahi dikh rahe | `GUILD_ID` galat hai, ya bot invite mein `applications.commands` scope nahi tha. Dobara invite link banao. Discord app restart (Ctrl+R) karo. |
-| `Missing Access` (commands register karte waqt) | Bot us server mein add nahi hai, ya `GUILD_ID` galat hai. |
+| `DiscordAPIError[50001]: Missing Access` | Bot `GUILD_ID` wale server mein nahi hai. Logs mein `🏠 Bot in ... server(s) mein hai:` line dekho: usme jo server ID dikhe wahi `GUILD_ID` mein daalo. Server list khaali ho toh logs mein diye gaye invite link se bot ko add karo (link mein `bot` + `applications.commands` scope hai). Token aur `CLIENT_ID` ek hi application ke hone chahiye. Isse bot ab crash nahi hota, bas commands register nahi hoti. |
+| Hosting panel mein bot "crashed / stopped" | Pehle Logs kholo, `❌` wali line padho. Env value mein extra space ya quotes ho sakte hain (bot ab unhe khud hata deta hai). |
 | Welcome message nahi aa raha | Server Members Intent ON hai? `WELCOME_CHANNEL_ID` sahi hai? Bot ko us channel mein Send Messages permission hai? |
 | Render pe "No open ports detected" | `npm start` hi Start Command hai? Isme health server hai jo port kholta hai. |
 | Bot kuch ghante baad offline | UptimeRobot monitor set nahi hai, ya 5 min interval nahi hai. Step 3 dekho. |
