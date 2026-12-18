@@ -8,15 +8,42 @@ module.exports = {
     const embed = new EmbedBuilder()
       .setTitle('🤖 CodeMate Commands')
       .setColor(0x5865f2)
-      .setDescription(
-        [
-          '`/checkin` – Aaj ka learning update do',
-          '`/streak` – Apni streak dekho',
-          '`/profile` – Student profile',
-          '`/stats` – Learning analytics',
-          '`/leaderboard` – Ranking dekho',
-          '`/rules` – Server rules',
-        ].join('\n')
+      .addFields(
+        {
+          name: '📚 Learning',
+          value: [
+            '`/checkin` – Daily learning update (XP milta hai)',
+            '`/streak` – Streak dekho',
+            '`/stats` – Weekly analytics',
+            '`/profile` – Student profile',
+          ].join('\n'),
+        },
+        {
+          name: '⭐ XP & Ranking',
+          value: [
+            '`/rank` – XP aur level',
+            '`/badges` – Badges',
+            '`/leaderboard` – Ranking (8 categories)',
+          ].join('\n'),
+        },
+        {
+          name: '🎯 Goals, Challenges & Quiz',
+          value: [
+            '`/goal create|update|view` – Apne goals',
+            '`/challenge list|join|progress` – Community challenges',
+            '`/quiz start|stats` – Topic/domain quiz',
+          ].join('\n'),
+        },
+        {
+          name: '🛡️ Community',
+          value: '`/rules` – Rules\n`/report` – Koi problem report karo',
+        },
+        {
+          name: '🔧 Admin only',
+          value:
+            '`/announce` `/poll` `/warn` `/warnings` `/mute` `/unmute` `/slowmode`\n' +
+            '`/admin dashboard|reports|resolve` `/challengeadmin` `/quizadmin`',
+        }
       );
     await interaction.reply({ embeds: [embed] });
   },

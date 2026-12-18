@@ -9,7 +9,9 @@ const path = require('path');
 const { REST, Routes } = require('discord.js');
 const { token, clientId, guildId } = require('../config');
 
-async function registerCommands() {
+// appId: bot ki asli Application ID (login ke baad client.application.id se aati hai).
+// Na di jaye toh .env wali CLIENT_ID use hoti hai (manual 'npm run deploy' ke liye).
+async function registerCommands(appId = clientId) {
   const commands = [];
   const commandsPath = path.join(__dirname, '..', 'commands');
   for (const file of fs.readdirSync(commandsPath).filter((f) => f.endsWith('.js'))) {
@@ -18,7 +20,7 @@ async function registerCommands() {
 
   const rest = new REST({ version: '10' }).setToken(token);
   // Guild (server) commands turant update hote hain
-  await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body: commands });
+  await rest.put(Routes.applicationGuildCommands(appId, guildId), { body: commands });
   return commands.length;
 }
 

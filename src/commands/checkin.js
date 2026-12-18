@@ -1,13 +1,23 @@
 // ============================================================
 // /checkin  -  CORE FEATURE. Roz ka learning update.
-// Flow: validate -> duplicate check -> save -> streak update -> confirm
+// Flow: validate -> duplicate check -> save -> streak -> XP -> challenges -> badges -> confirm
 // ============================================================
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
-const { tracks } = require('../config');
+const config = require('../config');
 const CheckIn = require('../models/CheckIn');
 const { getOrCreateUser } = require('../utils/userHelper');
 const { getDateKey } = require('../utils/dates');
 const { calculateNewStreak } = require('../utils/streak');
+const { getLevelInfo } = require('../utils/levels');
+const { awardXP } = require('../services/xpService');
+const { checkBadges } = require('../services/badgeService');
+const { applyCheckInToChallenges } = require('../services/challengeService');
+
+const already = (interaction) =>
+  interaction.reply({
+    content: '✅ Aaj ka check-in ho chuka hai. Kal phir milte hain! (Ek din mein ek hi check-in count hota hai)',
+    flags: MessageFlags.Ephemeral,
+  });
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -15,7 +25,7 @@ module.exports = {
     .setDescription('Aaj ka learning update submit karo')
     .addStringOption((o) =>
       o.setName('track').setDescription('Learning track').setRequired(true)
-        .addChoices(...tracks.map((t) => ({ name: t, value: t })))
+        .addChoices(...config.tracks.map((t) => ({ name: t, value: t })))
     )
     .addStringOption((o) =>
       o.setName('topic').setDescription('Topic (e.g. React Hooks)').setRequired(true).setMaxLength(100)
@@ -26,10 +36,10 @@ module.exports = {
     )
     .addStringOption((o) =>
       o.setName('learned').setDescription('Aaj kya seekha?').setRequired(true)
-        .setMinLength(15).setMaxLength(500) // chhota message = meaningful update nahi
+        .setMinLength(15).setMaxLength(500)
     )
     .addStringOption((o) =>
-      o.setName('proof').setDescription('Optional: GitHub / LeetCode link')
+      o.setName('proof').setDescription('Optional: GitHub / LeetCode link (bonus XP milta hai)')
     ),
 
   async execute(interaction) {
@@ -39,7 +49,6 @@ module.exports = {
     const learned = interaction.options.getString('learned');
     const proof = interaction.options.getString('proof');
 
-    // Proof diya hai toh wo link hona chahiye
     if (proof && !/^https?:\/\//i.test(proof)) {
       return interaction.reply({
         content: '❌ Proof ek valid link hona chahiye (http:// ya https:// se shuru).',
@@ -47,27 +56,22 @@ module.exports = {
       });
     }
 
+    const id = interaction.user.id;
     const todayKey = getDateKey();
 
-    // Duplicate check: aaj ka check-in pehle se hai?
-    const already = await CheckIn.findOne({ discordId: interaction.user.id, dateKey: todayKey });
-    if (already) {
-      return interaction.reply({
-        content: '✅ Aaj ka check-in ho chuka hai. Kal phir milte hain! (Ek din mein ek hi check-in count hota hai)',
-        flags: MessageFlags.Ephemeral,
-      });
-    }
+    if (await CheckIn.findOne({ discordId: id, dateKey: todayKey })) return already(interaction);
 
     const user = await getOrCreateUser(interaction.user);
 
-    // 1) Check-in record save
-    await CheckIn.create({
-      discordId: interaction.user.id,
-      dateKey: todayKey,
-      track, topic, hours, learned, proof,
-    });
+    // 1) Check-in save (unique index double check-in ko database level pe rokta hai)
+    try {
+      await CheckIn.create({ discordId: id, dateKey: todayKey, track, topic, hours, learned, proof });
+    } catch (err) {
+      if (err.code === 11000) return already(interaction);
+      throw err;
+    }
 
-    // 2) User stats update
+    // 2) Streak + stats
     const newStreak = calculateNewStreak(user, todayKey);
     user.currentStreak = newStreak;
     user.longestStreak = Math.max(user.longestStreak, newStreak);
@@ -78,23 +82,49 @@ module.exports = {
     user.username = interaction.user.username;
     await user.save();
 
-    // 3) Confirmation
+    // 3) Challenges ka progress
+    const { progress, completed } = await applyCheckInToChallenges(id, track, todayKey);
+
+    // 4) XP (hours se XP nahi milta)
+    const items = [{ amount: config.xp.checkIn, reason: 'Daily check-in', source: 'checkin' }];
+    if (proof) items.push({ amount: config.xp.proofBonus, reason: 'Proof ke saath check-in', source: 'checkin' });
+    if (newStreak % config.xp.streakEvery === 0) {
+      items.push({ amount: config.xp.streakMilestone, reason: `${newStreak}-day streak bonus`, source: 'streak' });
+    }
+    for (const c of completed) {
+      items.push({ amount: config.xp.challengeComplete, reason: `Challenge complete: ${c.name}`, source: 'challenge', ref: String(c._id) });
+    }
+    const reward = await awardXP(id, items, todayKey);
+
+    // 5) Badges
+    const newBadges = await checkBadges(id);
+
+    // 6) Reply
+    const info = getLevelInfo(reward.xp);
+    const lines = [`${interaction.user} ne aaj seekha: **${topic}**`];
+    for (const p of progress) {
+      const done = completed.some((c) => String(c._id) === String(p.challenge._id));
+      lines.push(done
+        ? `🎉 Challenge complete: **${p.challenge.name}** (+${config.xp.challengeComplete} XP)`
+        : `🏁 ${p.challenge.name}: ${p.count}/${p.challenge.targetDays}`);
+    }
+    if (reward.leveledUp) lines.push(`🆙 **Level Up!** Ab tum Level ${reward.level} ho.`);
+    for (const b of newBadges) lines.push(`${b.emoji} Naya badge: **${b.name}** – ${b.description}`);
+
     const embed = new EmbedBuilder()
       .setTitle('✅ Check-in Saved!')
       .setColor(0x2ecc71)
-      .setDescription(`${interaction.user} ne aaj seekha: **${topic}**`)
+      .setDescription(lines.join('\n'))
       .addFields(
         { name: '📚 Track', value: track, inline: true },
-        { name: '⏱️ Duration', value: `${hours} hrs`, inline: true },
+        { name: '⏱️ Reported Hours', value: `${hours} hrs`, inline: true },
         { name: '🔥 Streak', value: `${newStreak} day(s)`, inline: true },
+        { name: '⭐ XP Earned', value: `+${reward.total} XP`, inline: true },
+        { name: '🎖️ Level', value: `${info.level} (${reward.xp} XP)`, inline: true },
+        { name: '\u200b', value: '\u200b', inline: true },
         { name: '📝 What I Learned', value: learned }
       );
     if (proof) embed.addFields({ name: '🔗 Proof', value: proof });
-
-    // Milestone message
-    if ([7, 30, 100].includes(newStreak)) {
-      embed.setFooter({ text: `🎉 ${newStreak}-day streak milestone! Zabardast!` });
-    }
 
     await interaction.reply({ embeds: [embed] });
   },

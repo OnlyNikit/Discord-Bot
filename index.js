@@ -64,7 +64,7 @@ async function setupSlashCommands() {
   // Invite link - agar bot server mein nahi hai toh isi se add karo
   const inviteUrl =
     `https://discord.com/oauth2/authorize?client_id=${appId}` +
-    `&scope=bot%20applications.commands&permissions=19456`;
+    `&scope=bot%20applications.commands&permissions=1099511647248`;
 
   if (config.clientId && config.clientId !== appId) {
     console.warn(`⚠️ CLIENT_ID (${config.clientId}) is token ke bot se match nahi karti. Sahi ID: ${appId}`);
