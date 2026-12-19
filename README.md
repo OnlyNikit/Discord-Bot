@@ -85,7 +85,7 @@ Fill in `.env`, then:
 npm start
 ```
 You should see these lines in the console:
-`✅ MongoDB connected` → `🏠 Bot in 1 server(s) mein hai: ...` → `✅ 23 slash commands register ho gayi` → `🤖 ... online hai!`
+`✅ MongoDB connected` → `🏠 Bot in 1 server(s) mein hai: ...` → `✅ 24 slash commands register ho gayi` → `🤖 ... online hai!`
 Then try `/help` in Discord. For development use `npm run dev` (restarts when files change).
 
 ---
@@ -135,6 +135,7 @@ Code updates: `git add . && git commit -m "update" && git push`. Render redeploy
 | Goal completed | 50 |
 | Challenge completed | 100 |
 | Quiz | see the Quiz section |
+| Awarded by an admin (`/xp give`) | Any amount up to 500 per grant |
 
 **Levels** come from total XP: L2 = 100, L3 = 250, L4 = 500, L5 = 900, L6 = 1400, L7 = 2000, L8 = 2800, L9 = 3800, L10 = 5000, then a new level every 1500 XP.
 **Commands:** `/rank` (XP, level, progress bar, this week's XP by source) and `/badges`.
@@ -193,16 +194,26 @@ Aim for at least 10 to 15 approved questions per domain before launching.
 | `/warnings user` | Lists a member's warnings |
 | `/mute user minutes [reason]` and `/unmute user` | Applies or removes a timeout (max 28 days) |
 | `/slowmode seconds [channel]` | Sets slowmode (0 turns it off) |
+| `/xp give user amount reason` | Gives a member XP at your own discretion (1 to 500 per grant) |
+| `/xp remove user amount reason` | Takes XP back (never goes below 0) |
+| `/xp history user` | Shows a member's last 10 manual XP changes |
 | `/report reason [user]` | **Any member** can report a problem or person to the mods |
 | `/admin dashboard` | Total, active and new members, daily check-ins, weekly engagement, reported accounts, warnings, quiz and challenge stats |
 | `/admin reports` and `/admin resolve report_no` | View open reports and resolve them |
 | `/challengeadmin`, `/quizadmin` | See sections 4 and 5 |
 
+**Manual XP (`/xp`) in detail**
+- Use it to reward things the bot cannot see: helping another member, winning an event, a great project.
+- `reason` is required and is shown publicly, so the community can see why XP was given. The member is pinged.
+- Each change is recorded (who, how much, why) and also posted to the mod-log channel if you set one. `/xp history` shows the record.
+- Limits: 1 to 500 XP per grant (change `xp.manualMax` in `src/config.js`), you cannot give XP to yourself or to bots, and removing XP never takes a member below 0.
+- Manual XP counts in total XP, level and the XP leaderboards like any other XP.
+
 ---
 
 ## Part E: Configuration
 Everything lives in `src/config.js`. You do not need to touch other code.
-- `xp`: XP for check-in, proof, streak bonus, goal and challenge
+- `xp`: XP for check-in, proof, streak bonus, goal and challenge, plus `manualMax` (largest single `/xp give`)
 - `levels` and `levelStep`: level thresholds
 - `quiz`: timer, question limits, quiz XP, daily cap
 - `goals`: max goals, min and max days, target limits
@@ -224,7 +235,7 @@ Redeploy or restart after changing it. To add a badge, edit `src/data/badges.js`
 | `MongooseServerSelectionError` or `bad auth` | In Atlas allow `0.0.0.0/0` under Network Access, and check the password and connection string. |
 | Logs say the bot is not in the `GUILD_ID` server | `GUILD_ID` is wrong. Use the server ID shown in the `🏠 Bot in ...` log line. |
 | `Missing Access` when registering commands | The bot is not in that server. Use the invite link printed in the logs. |
-| New commands do not appear in Discord | Did you Redeploy? Do the logs show `23 slash commands register ho gayi`? Refresh Discord with Ctrl+R. |
+| New commands do not appear in Discord | Did you Redeploy? Do the logs show `24 slash commands register ho gayi`? Refresh Discord with Ctrl+R. |
 | Admin commands are hidden | You need the "Manage Server" permission. |
 | `/mute` says it cannot mute | Move the bot's role above the member's role and give it "Timeout Members". |
 | `/poll` fails | The bot needs Send Messages and Send Polls permission in that channel. |
@@ -261,7 +272,7 @@ Redeploy or restart after changing it. To add a badge, edit `src/data/badges.js`
 | `src/utils/permissions.js`, `modLog.js` | Admin check and mod-log posting |
 | `src/utils/validateEnv.js`, `registerCommands.js`, `userHelper.js` | Env check, command registration, user lookup |
 | `src/events/*.js` | Ready, welcome (guildMemberAdd), command and autocomplete handler |
-| `src/commands/*.js` | One file per command (23 commands) |
+| `src/commands/*.js` | One file per command (24 commands) |
 
 **Adding a command:** create a new file in `src/commands/` that exports `data` and `execute`, then redeploy. The loader picks it up automatically.
 

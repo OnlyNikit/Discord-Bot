@@ -41,7 +41,7 @@ module.exports = {
         {
           name: '🔧 Admin only',
           value:
-            '`/announce` `/poll` `/warn` `/warnings` `/mute` `/unmute` `/slowmode`\n' +
+            '`/announce` `/poll` `/warn` `/warnings` `/mute` `/unmute` `/slowmode` `/xp`\n' +
             '`/admin dashboard|reports|resolve` `/challengeadmin` `/quizadmin`',
         }
       );

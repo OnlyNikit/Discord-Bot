@@ -39,4 +39,18 @@ async function awardXP(discordId, items, dateKey = getDateKey()) {
   return { total, xp: user.xp, level: newLevel, leveledUp: newLevel > oldLevel };
 }
 
-module.exports = { awardXP };
+// Admin ne galti se zyada XP diya ho toh wapas lene ke liye. XP 0 se neeche nahi jaata.
+async function deductXP(discordId, amount, reason, ref = null, dateKey = getDateKey()) {
+  const user = await User.findOne({ discordId }).lean();
+  const current = (user && user.xp) || 0;
+  const removed = Math.min(amount, current);
+
+  if (removed <= 0) return { removed: 0, xp: current, level: getLevelInfo(current).level };
+
+  // Negative entry XPLog mein jaati hai, taaki weekly/monthly XP bhi sahi rahe
+  await XPLog.create({ discordId, amount: -removed, reason, source: 'manual', dateKey, ref });
+  const updated = await User.findOneAndUpdate({ discordId }, { $inc: { xp: -removed } }, { new: true });
+  return { removed, xp: updated.xp, level: getLevelInfo(updated.xp).level };
+}
+
+module.exports = { awardXP, deductXP };

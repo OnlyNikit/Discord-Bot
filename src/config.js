@@ -50,6 +50,7 @@ module.exports = {
     streakMilestone: 30,
     goalComplete: 50,
     challengeComplete: 100,
+    manualMax: 500,       // admin ek baar mein /xp give se max itna XP de sakta hai
   },
 
   // ---------- Levels ----------
