@@ -1,14 +1,14 @@
-// Challenge.js - Admin ke banaye community challenges (jaise "7-Day Python Challenge").
+// Challenge.js - Community challenges created by admins (like "7-Day Python Challenge").
 const { Schema, model } = require('mongoose');
 
 const challengeSchema = new Schema(
   {
     name: { type: String, required: true },
     description: { type: String, default: '' },
-    track: { type: String, default: 'Any' },        // 'Any' ya koi ek track
-    targetDays: { type: Number, required: true },   // kitne din check-in karna hai
+    track: { type: String, default: 'Any' },        // 'Any' or one track
+    targetDays: { type: Number, required: true },   // how many days of check-ins are needed
     startDate: { type: String, required: true },
-    endDate: { type: String, required: true },      // is date tak complete karna hoga
+    endDate: { type: String, required: true },      // it must be completed by this date
     active: { type: Boolean, default: true },
     createdBy: String,
   },

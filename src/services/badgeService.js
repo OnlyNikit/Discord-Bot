@@ -1,12 +1,13 @@
 // ============================================================
-// badgeService.js  -  Check karta hai ki user ne koi naya badge kamaya ya nahi.
-// Har check-in, goal, challenge aur quiz ke baad chalta hai.
+// badgeService.js  -  Checks whether the user has earned a new badge.
+// It runs after every check-in, goal, challenge and quiz.
 // ============================================================
 const User = require('../models/User');
 const Goal = require('../models/Goal');
 const ChallengeEntry = require('../models/ChallengeEntry');
 const QuizAttempt = require('../models/QuizAttempt');
 const BADGES = require('../data/badges');
+const { getLcStreak, lcSolved } = require('../utils/lcStats');
 
 async function checkBadges(discordId) {
   const user = await User.findOne({ discordId }).lean();
@@ -21,7 +22,7 @@ async function checkBadges(discordId) {
   test('consistent', (user.longestStreak || 0) >= 7);
   test('dedicated', (user.longestStreak || 0) >= 30);
 
-  // Challenge & project badges
+  // Challenge and project badges
   const challengesDone = await ChallengeEntry.countDocuments({ discordId, completed: true });
   test('champion', challengesDone >= 5);
   const projectsDone = await Goal.countDocuments({ discordId, type: 'project', status: 'completed' });
@@ -38,6 +39,13 @@ async function checkBadges(discordId) {
   const byDomain = {};
   for (const a of attempts) byDomain[a.domain] = (byDomain[a.domain] || 0) + (a.quizPoints || 0);
   test('domain_master', Object.values(byDomain).some((p) => p >= 100));
+
+  // LeetCode badges
+  const solvedLc = lcSolved(user);
+  test('lc_starter', solvedLc >= 1);
+  test('lc_solver', solvedLc >= 50);
+  test('lc_hard', (user.lcHard || 0) >= 1);
+  if (solvedLc >= 7 && !has.has('lc_streak')) test('lc_streak', (await getLcStreak(discordId)) >= 7);
 
   if (earned.length > 0) {
     await User.updateOne({ discordId }, { $addToSet: { badges: { $each: earned } } });

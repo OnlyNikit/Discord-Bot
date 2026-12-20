@@ -1,12 +1,12 @@
 // ============================================================
-// challengeService.js  -  Check-in karte hi joined challenges ka progress badhata hai.
+// challengeService.js  -  On every check-in, moves the progress of the challenges the user joined.
 // ============================================================
 const Challenge = require('../models/Challenge');
 const ChallengeEntry = require('../models/ChallengeEntry');
 
-// Return: { progress: [{ challenge, count }], completed: [challenge, ...] }
+// Returns: { progress: [{ challenge, count }], completed: [challenge, ...] }
 async function applyCheckInToChallenges(discordId, track, dateKey) {
-  // Aaj chal rahe challenges jo is track se match karte hain
+  // Challenges running today that match this track
   const challenges = await Challenge.find({
     active: true,
     startDate: { $lte: dateKey },
@@ -18,7 +18,7 @@ async function applyCheckInToChallenges(discordId, track, dateKey) {
   const completed = [];
 
   for (const challenge of challenges) {
-    // Sirf wo jo user ne join kiye hain aur abhi complete nahi hue
+    // Only the ones the user joined and has not completed yet
     const entry = await ChallengeEntry.findOneAndUpdate(
       { challengeId: challenge._id, discordId, completed: false },
       { $addToSet: { days: dateKey } },
@@ -27,7 +27,7 @@ async function applyCheckInToChallenges(discordId, track, dateKey) {
     if (!entry) continue;
 
     if (entry.days.length >= challenge.targetDays) {
-      // completed:false filter se double XP nahi milega
+      // The completed:false filter makes sure XP is not given twice
       const done = await ChallengeEntry.findOneAndUpdate(
         { _id: entry._id, completed: false },
         { completed: true, completedAt: new Date() }

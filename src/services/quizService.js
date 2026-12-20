@@ -1,5 +1,5 @@
 // ============================================================
-// quizService.js  -  Quiz ka logic: sawal chunna, shuffle, reward nikalna.
+// quizService.js  -  The quiz logic: picking questions, shuffling, working out the reward.
 // ============================================================
 const { Types } = require('mongoose');
 const Question = require('../models/Question');
@@ -10,13 +10,13 @@ const { getDateKey } = require('../utils/dates');
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Un sawalon ki IDs jo user pehle sahi kar chuka hai (inpe dobara points nahi milte)
+// IDs of the questions this user has already answered correctly (no XP is given for them again)
 async function getCorrectIds(discordId) {
   const ids = await QuizAttempt.find({ discordId }).distinct('correctIds');
   return new Set(ids.map(String));
 }
 
-// Random sawal chuno. Pehle wo jo user ne abhi tak sahi nahi kiye, kam pade toh purane bhi.
+// Pick random questions. First the ones the user has not answered correctly yet; if there are too few, older ones too.
 async function pickQuestions({ domain, topic, count, discordId }) {
   const match = { status: 'approved', domain };
   if (topic) match.topic = new RegExp('^' + escapeRegex(topic) + '$', 'i');
@@ -40,7 +40,7 @@ async function pickQuestions({ domain, topic, count, discordId }) {
   return fresh.slice(0, count);
 }
 
-// Options ko shuffle karo aur sahi jawab ka naya index yaad rakho
+// Shuffle the options and remember the new index of the correct answer
 function prepareQuestion(q) {
   const opts = q.options.map((text, i) => ({ text, isCorrect: i === q.correctIndex }));
   for (let i = opts.length - 1; i > 0; i--) {
@@ -58,7 +58,7 @@ function prepareQuestion(q) {
   };
 }
 
-// Aaj quiz se kitna XP mil chuka hai
+// How much XP the user has already received from quizzes today
 async function getQuizXpToday(discordId) {
   const res = await XPLog.aggregate([
     { $match: { discordId, source: 'quiz', dateKey: getDateKey() } },

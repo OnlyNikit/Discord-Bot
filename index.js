@@ -1,29 +1,31 @@
 // ============================================================
-// index.js  -  Bot yahin se start hota hai (entry point).
-// Kaam: env check -> client banao -> commands & events load -> health server
-//       -> DB connect -> commands register -> login.
+// index.js  -  The bot starts here (entry point).
+// What it does: check env -> create client -> load commands and events
+//               -> health server -> connect database -> login -> register commands.
 // ============================================================
 const fs = require('fs');
 const path = require('path');
 const { Client, Collection, GatewayIntentBits, Events } = require('discord.js');
 const config = require('./src/config');
 const validateEnv = require('./src/utils/validateEnv');
+const { logOptionalConfig } = require('./src/utils/validateEnv');
 const connectDatabase = require('./src/database/connect');
 const registerCommands = require('./src/utils/registerCommands');
 const startServer = require('./src/server');
 
-// 0) Zaroori env variables check
+// 0) Check the required environment variables
 validateEnv();
+logOptionalConfig();
 
-// Intents = bot ko Discord se kaun si cheezein sunni hain
+// Intents = what the bot wants to hear about from Discord
 const client = new Client({
   intents: [
-    GatewayIntentBits.Guilds,       // server ki basic info
-    GatewayIntentBits.GuildMembers, // naya member join hone ki khabar (Portal mein ON karna hoga)
+    GatewayIntentBits.Guilds,       // basic server info
+    GatewayIntentBits.GuildMembers, // news about new members (must be turned ON in the Developer Portal)
   ],
 });
 
-// ---------- Commands load karna ----------
+// ---------- Load commands ----------
 client.commands = new Collection();
 const commandsPath = path.join(__dirname, 'src', 'commands');
 for (const file of fs.readdirSync(commandsPath).filter((f) => f.endsWith('.js'))) {
@@ -31,7 +33,7 @@ for (const file of fs.readdirSync(commandsPath).filter((f) => f.endsWith('.js'))
   client.commands.set(command.data.name, command);
 }
 
-// ---------- Events load karna ----------
+// ---------- Load events ----------
 const eventsPath = path.join(__dirname, 'src', 'events');
 for (const file of fs.readdirSync(eventsPath).filter((f) => f.endsWith('.js'))) {
   const event = require(path.join(eventsPath, file));
@@ -39,66 +41,66 @@ for (const file of fs.readdirSync(eventsPath).filter((f) => f.endsWith('.js'))) 
   else client.on(event.name, (...args) => event.execute(...args));
 }
 
-// ---------- Crash se bachav ----------
-// Koi unexpected error aaye toh bot band na ho, bas log ho jaye.
+// ---------- Crash protection ----------
+// If something unexpected goes wrong, the bot should keep running and just log it.
 process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', err));
 process.on('uncaughtException', (err) => console.error('Uncaught exception:', err));
 
-// Hosting platform band/restart karta hai toh saaf tareeke se disconnect
+// When the host stops or restarts the bot, disconnect cleanly
 process.on('SIGTERM', async () => {
-  console.log('SIGTERM mila, bot band ho raha hai...');
+  console.log('SIGTERM received, shutting down the bot...');
   await client.destroy();
   process.exit(0);
 });
 
-// ---------- Slash commands register (safe tareeke se) ----------
-// Ye function login ke BAAD chalta hai. Fail hone par bot band NAHI hota,
-// bas logs mein saaf wajah aur fix likh deta hai.
+// ---------- Register slash commands (the safe way) ----------
+// This runs AFTER login. If it fails, the bot does NOT stop.
+// It only writes the reason and the fix in the logs.
 async function setupSlashCommands() {
-  const appId = client.application.id; // bot ki asli ID (CLIENT_ID galat ho tab bhi sahi rahegi)
+  const appId = client.application.id; // the bot's real ID (stays correct even if CLIENT_ID is wrong)
 
-  // Bot jis jis server mein hai, unki list logs mein dikhao (debugging ke liye)
+  // Show the servers the bot is in (helps with debugging)
   const servers = client.guilds.cache.map((g) => `${g.name} (${g.id})`);
-  console.log(`🏠 Bot in ${servers.length} server(s) mein hai: ${servers.join(', ') || 'koi nahi'}`);
+  console.log(`🏠 The bot is in ${servers.length} server(s): ${servers.join(', ') || 'none'}`);
 
-  // Invite link - agar bot server mein nahi hai toh isi se add karo
+  // Invite link - use it if the bot is not in your server yet
   const inviteUrl =
     `https://discord.com/oauth2/authorize?client_id=${appId}` +
     `&scope=bot%20applications.commands&permissions=1099511647248`;
 
   if (config.clientId && config.clientId !== appId) {
-    console.warn(`⚠️ CLIENT_ID (${config.clientId}) is token ke bot se match nahi karti. Sahi ID: ${appId}`);
+    console.warn(`⚠️ CLIENT_ID (${config.clientId}) does not match this token's bot. Correct ID: ${appId}`);
   }
 
   if (!client.guilds.cache.has(config.guildId)) {
-    console.error(`❌ Bot GUILD_ID (${config.guildId}) wale server mein nahi hai, isliye commands register nahi hui.`);
-    console.error(`   Ya toh GUILD_ID galat hai (upar wali list se sahi ID lo), ya bot ko is link se add karo:\n   ${inviteUrl}`);
+    console.error(`❌ The bot is not in the GUILD_ID server (${config.guildId}), so commands were not registered.`);
+    console.error(`   Either GUILD_ID is wrong (use the correct ID from the list above) or add the bot with this link:\n   ${inviteUrl}`);
     return;
   }
 
   try {
     const count = await registerCommands(appId);
-    console.log(`✅ ${count} slash commands register ho gayi`);
+    console.log(`✅ ${count} slash commands registered`);
   } catch (err) {
-    console.error(`❌ Commands register nahi hui: ${err.message}`);
-    console.error(`   Fix: bot ko is link se dobara add karo (applications.commands scope ke saath):\n   ${inviteUrl}`);
+    console.error(`❌ Could not register commands: ${err.message}`);
+    console.error(`   Fix: add the bot again with this link (it includes the applications.commands scope):\n   ${inviteUrl}`);
   }
 }
 
 // ---------- Start ----------
 (async () => {
-  // Health server sabse pehle, taaki hosting ko port turant mil jaye
+  // Start the health server first, so the host finds the port right away
   startServer(client);
 
   await connectDatabase();
 
-  // Login ke baad "ready" ka intezaar karte hain (tabhi servers ki list milti hai)
+  // Wait for "ready" after login (the server list is only available then)
   const ready = new Promise((resolve) => client.once(Events.ClientReady, resolve));
   await client.login(config.token);
   await ready;
 
   if (config.autoRegisterCommands) await setupSlashCommands();
 })().catch((err) => {
-  console.error('❌ Bot start nahi ho paya:', err);
+  console.error('❌ The bot could not start:', err);
   process.exit(1);
 });

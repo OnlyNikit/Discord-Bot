@@ -1,5 +1,5 @@
 // ============================================================
-// /checkin  -  CORE FEATURE. Roz ka learning update.
+// /checkin  -  THE CORE FEATURE. Your daily learning update.
 // Flow: validate -> duplicate check -> save -> streak -> XP -> challenges -> badges -> confirm
 // ============================================================
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
@@ -15,14 +15,14 @@ const { applyCheckInToChallenges } = require('../services/challengeService');
 
 const already = (interaction) =>
   interaction.reply({
-    content: '✅ Aaj ka check-in ho chuka hai. Kal phir milte hain! (Ek din mein ek hi check-in count hota hai)',
+    content: '✅ You have already checked in today. See you tomorrow! (Only one check-in counts per day)',
     flags: MessageFlags.Ephemeral,
   });
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('checkin')
-    .setDescription('Aaj ka learning update submit karo')
+    .setDescription("Submit today's learning update")
     .addStringOption((o) =>
       o.setName('track').setDescription('Learning track').setRequired(true)
         .addChoices(...config.tracks.map((t) => ({ name: t, value: t })))
@@ -31,15 +31,15 @@ module.exports = {
       o.setName('topic').setDescription('Topic (e.g. React Hooks)').setRequired(true).setMaxLength(100)
     )
     .addNumberOption((o) =>
-      o.setName('hours').setDescription('Kitne ghante padha (e.g. 2 ya 1.5)').setRequired(true)
+      o.setName('hours').setDescription('Hours you studied (e.g. 2 or 1.5)').setRequired(true)
         .setMinValue(0.5).setMaxValue(16)
     )
     .addStringOption((o) =>
-      o.setName('learned').setDescription('Aaj kya seekha?').setRequired(true)
+      o.setName('learned').setDescription('What did you learn today?').setRequired(true)
         .setMinLength(15).setMaxLength(500)
     )
     .addStringOption((o) =>
-      o.setName('proof').setDescription('Optional: GitHub / LeetCode link (bonus XP milta hai)')
+      o.setName('proof').setDescription('Optional: GitHub / LeetCode link (gives bonus XP)')
     ),
 
   async execute(interaction) {
@@ -51,7 +51,7 @@ module.exports = {
 
     if (proof && !/^https?:\/\//i.test(proof)) {
       return interaction.reply({
-        content: '❌ Proof ek valid link hona chahiye (http:// ya https:// se shuru).',
+        content: '❌ The proof must be a valid link (starting with http:// or https://).',
         flags: MessageFlags.Ephemeral,
       });
     }
@@ -63,7 +63,7 @@ module.exports = {
 
     const user = await getOrCreateUser(interaction.user);
 
-    // 1) Check-in save (unique index double check-in ko database level pe rokta hai)
+    // 1) Save the check-in (the unique index stops a double check-in at the database level)
     try {
       await CheckIn.create({ discordId: id, dateKey: todayKey, track, topic, hours, learned, proof });
     } catch (err) {
@@ -71,7 +71,7 @@ module.exports = {
       throw err;
     }
 
-    // 2) Streak + stats
+    // 2) Streak and stats
     const newStreak = calculateNewStreak(user, todayKey);
     user.currentStreak = newStreak;
     user.longestStreak = Math.max(user.longestStreak, newStreak);
@@ -82,12 +82,12 @@ module.exports = {
     user.username = interaction.user.username;
     await user.save();
 
-    // 3) Challenges ka progress
+    // 3) Challenge progress
     const { progress, completed } = await applyCheckInToChallenges(id, track, todayKey);
 
-    // 4) XP (hours se XP nahi milta)
+    // 4) XP (hours never give XP)
     const items = [{ amount: config.xp.checkIn, reason: 'Daily check-in', source: 'checkin' }];
-    if (proof) items.push({ amount: config.xp.proofBonus, reason: 'Proof ke saath check-in', source: 'checkin' });
+    if (proof) items.push({ amount: config.xp.proofBonus, reason: 'Check-in with proof', source: 'checkin' });
     if (newStreak % config.xp.streakEvery === 0) {
       items.push({ amount: config.xp.streakMilestone, reason: `${newStreak}-day streak bonus`, source: 'streak' });
     }
@@ -101,15 +101,15 @@ module.exports = {
 
     // 6) Reply
     const info = getLevelInfo(reward.xp);
-    const lines = [`${interaction.user} ne aaj seekha: **${topic}**`];
+    const lines = [`${interaction.user} learned today: **${topic}**`];
     for (const p of progress) {
       const done = completed.some((c) => String(c._id) === String(p.challenge._id));
       lines.push(done
         ? `🎉 Challenge complete: **${p.challenge.name}** (+${config.xp.challengeComplete} XP)`
         : `🏁 ${p.challenge.name}: ${p.count}/${p.challenge.targetDays}`);
     }
-    if (reward.leveledUp) lines.push(`🆙 **Level Up!** Ab tum Level ${reward.level} ho.`);
-    for (const b of newBadges) lines.push(`${b.emoji} Naya badge: **${b.name}** – ${b.description}`);
+    if (reward.leveledUp) lines.push(`🆙 **Level Up!** You are now Level ${reward.level}.`);
+    for (const b of newBadges) lines.push(`${b.emoji} New badge: **${b.name}** – ${b.description}`);
 
     const embed = new EmbedBuilder()
       .setTitle('✅ Check-in Saved!')

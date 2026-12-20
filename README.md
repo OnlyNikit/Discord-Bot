@@ -2,11 +2,11 @@
 
 A Discord bot for learning communities. Stack: Node.js, discord.js, MongoDB (Mongoose), Gemini AI (optional).
 
-**Features:** Welcome message • Daily check-in • Streak • Profile • Stats • XP, levels and badges • Leaderboard (8 categories with comparison) • Goals • Challenges • Quiz (topic and domain based, with AI generator) • Admin tools (announce, poll, warn, mute, slowmode, reports, dashboard)
+**Features:** Welcome message • Daily check-in • Streak • Profile • Stats • XP, levels and badges • Leaderboard (8 categories with comparison) • Goals • Challenges • Quiz (topic and domain based, with AI generator) • **LeetCode (link account, XP, daily question from your topics, own leaderboard)** • Admin tools (announce, poll, warn, mute, slowmode, reports, dashboard)
 
 **Contents:** A) Setup → B) Run locally → C) Hosting (FadeHost / Render) → D) How to use each feature → E) Configuration → F) Troubleshooting → G) File guide
 
-> **Language note:** this README and the `.env.example` file are in English. Code comments and the bot's replies inside Discord are still written in Hinglish.
+> **Language note:** everything is in simple English: this README, the `.env.example` file, the comments inside every code file, the bot's replies in Discord, and the log messages.
 
 ---
 
@@ -50,7 +50,7 @@ In Discord: Settings → Advanced → turn **Developer Mode** ON. Then right-cli
 ### Step 4 (optional): Get a Gemini API key
 Needed only for the AI quiz generator (`/quizadmin generate`).
 1. Go to https://aistudio.google.com/apikey → **Create API key** → copy it. This is `GEMINI_API_KEY`.
-2. The default model is `gemini-2.5-flash`. Google changes model names over time. If you get a "model not found" error, check https://ai.google.dev/gemini-api/docs/models and put a current model name in `GEMINI_MODEL`.
+2. The default model is `gemini-3.5-flash-lite`. Google changes model names over time. If you get a "model not found" error, check https://ai.google.dev/gemini-api/docs/models and put a current model name in `GEMINI_MODEL`.
 3. Without a key the rest of the bot works normally. You can still add questions by hand with `/quizadmin add`.
 
 ### Step 5: Fill in the environment file
@@ -69,6 +69,7 @@ All keys are listed, with comments, in **`.env.example`**.
 | `MOD_LOG_CHANNEL_ID` | Optional | Private channel for warn/mute/report logs | Right-click channel → Copy Channel ID |
 | `GEMINI_API_KEY` | Optional | Quiz AI generator | https://aistudio.google.com/apikey |
 | `GEMINI_MODEL` | Optional | Gemini model name (empty = default) | Google's model list |
+| `LEETCODE_API_URL` | Optional | Only if you use your own LeetCode proxy (empty = leetcode.com) | Most people leave it empty |
 | `AUTO_REGISTER_COMMANDS` | Optional | `false` = do not register commands on startup | Default is true |
 | `PORT` | Do not set | The host sets it automatically | n/a |
 
@@ -85,7 +86,7 @@ Fill in `.env`, then:
 npm start
 ```
 You should see these lines in the console:
-`✅ MongoDB connected` → `🏠 Bot in 1 server(s) mein hai: ...` → `✅ 24 slash commands register ho gayi` → `🤖 ... online hai!`
+`✅ MongoDB connected` → `🏠 The bot is in 1 server(s): ...` → `✅ 25 slash commands registered` → `🤖 ... is online!`
 Then try `/help` in Discord. For development use `npm run dev` (restarts when files change).
 
 ---
@@ -108,7 +109,7 @@ Keep the repository **Private**. Check that `.env` is **not** visible on GitHub 
 2. Open the bot's **Environment** section and add every key from Step 5.
 3. Start command: `npm start` (or `node index.js`).
 4. **After changing code, press Redeploy.** Restart alone does not pull new code. If you only changed an environment variable, Restart is enough.
-5. In the logs look for `✅ ... slash commands register ho gayi`, then try `/help` in Discord.
+5. In the logs look for `✅ ... slash commands registered`, then try `/help` in Discord.
 
 ### Option 2: Render (free)
 1. https://render.com → **New +** → **Web Service** → choose your repository.
@@ -135,14 +136,16 @@ Code updates: `git add . && git commit -m "update" && git push`. Render redeploy
 | Goal completed | 50 |
 | Challenge completed | 100 |
 | Quiz | see the Quiz section |
+| LeetCode problem (first solve only) | Easy 5 • Medium 10 • Hard 20 (max 100 per day) |
+| Solving the LeetCode daily question | +10 bonus |
 | Awarded by an admin (`/xp give`) | Any amount up to 500 per grant |
 
 **Levels** come from total XP: L2 = 100, L3 = 250, L4 = 500, L5 = 900, L6 = 1400, L7 = 2000, L8 = 2800, L9 = 3800, L10 = 5000, then a new level every 1500 XP.
 **Commands:** `/rank` (XP, level, progress bar, this week's XP by source) and `/badges`.
 
-**Badges:** 🌱 Beginner (first check-in) • 🔥 Consistent (7-day streak) • ⚡ Dedicated (30-day streak) • 🏆 Champion (5 challenges) • 💻 Builder (first project goal) • 🧠 Quiz Starter (first quiz) • 🎯 Sharp Mind (10+ quizzes with 80%+ accuracy) • 🏅 Domain Master (100 quiz points in one domain)
+**Badges:** 🌱 Beginner (first check-in) • 🔥 Consistent (7-day streak) • ⚡ Dedicated (30-day streak) • 🏆 Champion (5 challenges) • 💻 Builder (first project goal) • 🧠 Quiz Starter (first quiz) • 🎯 Sharp Mind (10+ quizzes with 80%+ accuracy) • 🏅 Domain Master (100 quiz points in one domain) • 🧩 LeetCoder (first LeetCode solve) • 💪 Problem Solver (50 solved) • 🔴 Hard Hitter (first Hard) • 📆 LeetCode Streak (7 days in a row)
 
-### 2. Leaderboard: `/leaderboard category:<choice>`
+### 2. Leaderboard: `/leaderboard category:<choice>` (9 categories)
 | Category | Ranked by | Tie-break |
 |---|---|---|
 | Overall XP | Total XP | Active days |
@@ -153,9 +156,10 @@ Code updates: `git add . && git commit -m "update" && git push`. Render redeploy
 | Consistency | Total active days | Total XP |
 | Current Streak | Current streak | Total XP |
 | Quiz Points | Quiz points | Total XP |
+| LeetCode Solved | Problems solved through the bot | Total XP |
 
-Every row shows all comparison stats: `Lv` (level) • ⭐ total XP • ⚡ XP for that period • 🔥 streak • 📅 active days • 🧠 quiz points. The stat used for ranking is shown in **bold**.
-At the bottom, **"Gap to the person above you"** shows how far behind you are in XP, streak, days and quiz points. If you are #1, it shows your lead over second place.
+Every row shows all comparison stats: `Lv` (level) • ⭐ total XP • ⚡ XP for that period • 🔥 streak • 📅 active days • 🧠 quiz points • 💻 LeetCode solved. The stat used for ranking is shown in **bold**.
+At the bottom, **"Gap to the person above you"** shows how far behind you are in XP, streak, days, quiz points and LeetCode solved. If you are #1, it shows your lead over second place.
 **Ties:** when both the main stat and the tie-break are equal, members share the same rank. Hours are never used for ranking.
 
 **Example:** if everyone checks in for 10 days (same streak), whoever added proof, finished goals or challenges, or played quizzes has more XP and ranks higher on the XP leaderboard.
@@ -185,7 +189,32 @@ At the bottom, **"Gap to the person above you"** shows how far behind you are in
 4. `/quizadmin bank` shows the question counts per domain.
 Aim for at least 10 to 15 approved questions per domain before launching.
 
-### 6. Admin tools (only for people with the "Manage Server" permission)
+### 6. LeetCode: `/leetcode ...`
+Everything is inside ONE command, so it cannot clash with any other command.
+
+**Connect your account (2 steps, about 1 minute)**
+1. `/leetcode link username:<your LeetCode username>`. The bot gives you a short code like `CodeMate-A1B2C3`.
+2. On LeetCode: **Profile → Edit Profile → Summary**, paste the code and save. Then run `/leetcode verify`. (This proves the account is yours. You can delete the code afterwards.)
+
+**Earn XP**
+- Solve problems on LeetCode, then run `/leetcode sync`. Each problem gives XP **once**: 🟢 Easy 5 • 🟡 Medium 10 • 🔴 Hard 20. Max 100 problem XP per day (more problems still count as solved).
+- **Problems you solved before linking also count.** When you run `/leetcode verify`, the bot reads your Easy / Medium / Hard totals from LeetCode and gives the same XP once (for example 40 Easy + 30 Medium + 10 Hard = 700 XP). They add to total XP, level and the solved counts, but are dated in the past, so they do not fill the weekly or daily leaderboards. Linking again never gives them twice. To switch this off, set `importHistory: false` in `src/config.js`.
+- New problems count from the moment you verified. The bot reads your latest 20 accepted submissions, so sync at least once a day.
+- LeetCode XP goes into total XP, level, `/rank`, `/profile`, the weekly/daily XP leaderboards and badges like any other XP.
+
+**Daily question from your own topics**
+- `/leetcode topics add|remove|view|clear`: pick up to 5 topics (Array, Dynamic Programming, Graph...). Start typing and suggestions appear.
+- `/leetcode difficulty`: Auto, Easy, Medium, Hard or Mix. **Auto** starts with Easy and grows with you (Easy until 20 Easy solved, then Medium, then Medium + Hard).
+- `/leetcode daily`: one question per day, rotating through your topics. It stays the same all day and a **new one comes tomorrow**. Questions never repeat, and paid-only problems are skipped. Buttons: **Open on LeetCode**, **I solved it** (syncs and gives +10 bonus) and **Another** (3 times a day, for example if you already solved it).
+
+**Rankings and profile**
+- `/leetcode profile [user]`: LeetCode totals, bot-counted Easy/Medium/Hard, LeetCode XP, rank, streak, today's question, topics.
+- `/leetcode leaderboard category:<choice>`: LeetCode XP • Problems solved • This week • This month • Streak • Easy • Medium • Hard. Every row also shows level, total XP, solved split, LeetCode XP and streak, with the "Gap to the person above you" section.
+- The normal `/leaderboard`, `/rank` and `/profile` also show 💻 LeetCode, so everything is counted together. `/leetcode unlink` removes the link (XP and solved problems stay).
+
+LeetCode has no official public API, so the bot uses the same public endpoint as the website. If it ever stops working, only `src/services/leetcodeService.js` needs a fix.
+
+### 7. Admin tools (only for people with the "Manage Server" permission)
 | Command | What it does |
 |---|---|
 | `/announce message [title] [channel] [ping]` | Sends an announcement embed (optional @everyone / @here ping) |
@@ -198,7 +227,7 @@ Aim for at least 10 to 15 approved questions per domain before launching.
 | `/xp remove user amount reason` | Takes XP back (never goes below 0) |
 | `/xp history user` | Shows a member's last 10 manual XP changes |
 | `/report reason [user]` | **Any member** can report a problem or person to the mods |
-| `/admin dashboard` | Total, active and new members, daily check-ins, weekly engagement, reported accounts, warnings, quiz and challenge stats |
+| `/admin dashboard` | Total, active and new members, daily check-ins, weekly engagement, reported accounts, warnings, quiz, challenge and LeetCode stats |
 | `/admin reports` and `/admin resolve report_no` | View open reports and resolve them |
 | `/challengeadmin`, `/quizadmin` | See sections 4 and 5 |
 
@@ -216,6 +245,7 @@ Everything lives in `src/config.js`. You do not need to touch other code.
 - `xp`: XP for check-in, proof, streak bonus, goal and challenge, plus `manualMax` (largest single `/xp give`)
 - `levels` and `levelStep`: level thresholds
 - `quiz`: timer, question limits, quiz XP, daily cap
+- `leetcode`: XP per difficulty, daily bonus, daily XP cap, topic list, max topics, auto-difficulty thresholds
 - `goals`: max goals, min and max days, target limits
 - `tracks`: the domains used by both check-in and quiz
 - `rules`: the text shown by `/rules`
@@ -229,18 +259,21 @@ Redeploy or restart after changing it. To add a badge, edit `src/data/badges.js`
 ## Part F: Troubleshooting
 | Problem | Solution |
 |---|---|
-| `Ye environment variables missing hain` (missing variables) | A required key is empty or misspelled. Check the 4 required keys. |
+| `These environment variables are missing` | A required key is empty or misspelled. Check the 4 required keys. |
 | `Used disallowed intents` | Developer Portal → Bot → turn **Server Members Intent** ON. |
 | `An invalid token was provided` | The token is wrong. Reset Token and paste the new one (no spaces). |
 | `MongooseServerSelectionError` or `bad auth` | In Atlas allow `0.0.0.0/0` under Network Access, and check the password and connection string. |
-| Logs say the bot is not in the `GUILD_ID` server | `GUILD_ID` is wrong. Use the server ID shown in the `🏠 Bot in ...` log line. |
+| Logs say the bot is not in the `GUILD_ID` server | `GUILD_ID` is wrong. Use the server ID shown in the `🏠 The bot is in ...` log line. |
 | `Missing Access` when registering commands | The bot is not in that server. Use the invite link printed in the logs. |
-| New commands do not appear in Discord | Did you Redeploy? Do the logs show `24 slash commands register ho gayi`? Refresh Discord with Ctrl+R. |
+| New commands do not appear in Discord | Did you Redeploy? Do the logs show `25 slash commands registered`? Refresh Discord with Ctrl+R. |
 | Admin commands are hidden | You need the "Manage Server" permission. |
 | `/mute` says it cannot mute | Move the bot's role above the member's role and give it "Timeout Members". |
 | `/poll` fails | The bot needs Send Messages and Send Polls permission in that channel. |
 | `/quiz start` says no approved questions | Add some with `/quizadmin add`, or use `generate` then `review`. |
-| `/quizadmin generate` errors | Is `GEMINI_API_KEY` set? Is the model name valid? The error text is shown in the reply and logs. |
+| `/quizadmin generate` errors | The bot now replies with the exact reason and a fix. Common ones: key not set or not restarted after adding it; wrong or expired key (make a new one at https://aistudio.google.com/apikey); quota used up (try later); server region not supported by Gemini; old model name (the bot tries to find a current "flash" model by itself, or leave `GEMINI_MODEL` empty). Details also appear in the host logs as `Gemini API ...`. |
+| `/leetcode link` says LeetCode did not answer or returned an error | LeetCode is slow or blocks your host for a moment. Wait a minute and try again. If it keeps failing, your host may be blocked by LeetCode: set `LEETCODE_API_URL` to your own proxy. |
+| `/leetcode verify` cannot find the code | Paste the code in LeetCode → Edit Profile → **Summary**, save, wait a few seconds, then verify again. The code expires after 30 minutes. |
+| `/leetcode sync` finds nothing | Only accepted submissions made on or after the day you verified count, and only the latest 20 are read. Already counted problems never give XP twice. |
 | No welcome message | Is Server Members Intent on? Is `WELCOME_CHANNEL_ID` a channel ID? Can the bot send messages there? |
 | Bot goes offline after a few hours (Render) | Add the 5-minute UptimeRobot monitor. |
 
@@ -268,15 +301,19 @@ Redeploy or restart after changing it. To add a badge, edit `src/data/badges.js`
 | `src/services/challengeService.js` | Updates challenge progress on check-in |
 | `src/services/quizService.js` | Picks and shuffles questions, calculates quiz rewards |
 | `src/services/geminiService.js` | Creates draft questions with Gemini |
+| `src/services/leetcodeService.js` | LeetCode API, link + verify, sync to XP, daily question picker |
+| `src/models/LeetCodeSolve.js`, `LeetCodeDaily.js` | Solved LeetCode problems and the daily question of each member |
+| `src/utils/lcStats.js` | LeetCode streak and solved-count helpers |
 | `src/utils/dates.js`, `streak.js`, `levels.js` | Date, streak and level helpers |
 | `src/utils/permissions.js`, `modLog.js` | Admin check and mod-log posting |
 | `src/utils/validateEnv.js`, `registerCommands.js`, `userHelper.js` | Env check, command registration, user lookup |
 | `src/events/*.js` | Ready, welcome (guildMemberAdd), command and autocomplete handler |
-| `src/commands/*.js` | One file per command (24 commands) |
+| `src/commands/*.js` | One file per command (25 commands) |
 
 **Adding a command:** create a new file in `src/commands/` that exports `data` and `execute`, then redeploy. The loader picks it up automatically.
 
 ## Limitations
 - Hours are self-reported and unverified, so they are not used for XP or ranking.
+- LeetCode only shares totals for old solves, so the exact old problems are unknown: the daily question can include a problem you solved long ago (use the Another button). Sync reads only the latest 20 accepted submissions. Contest results are not counted.
 - AI-generated quiz questions can be wrong, so review them before approving.
 - Reminders and the weekly report (Phase 6) are not built yet.

@@ -1,16 +1,16 @@
 // ============================================================
-// registerCommands.js  -  Slash commands ko Discord pe register karta hai.
-// Ye 2 jagah use hota hai:
-//   1) index.js  - bot start hote hi (AUTO_REGISTER_COMMANDS=true ho toh)
-//   2) deploy-commands.js - manually (npm run deploy)
+// registerCommands.js  -  Registers the slash commands with Discord.
+// It is used in 2 places:
+//   1) index.js  - when the bot starts (if AUTO_REGISTER_COMMANDS=true)
+//   2) deploy-commands.js - by hand (npm run deploy)
 // ============================================================
 const fs = require('fs');
 const path = require('path');
 const { REST, Routes } = require('discord.js');
 const { token, clientId, guildId } = require('../config');
 
-// appId: bot ki asli Application ID (login ke baad client.application.id se aati hai).
-// Na di jaye toh .env wali CLIENT_ID use hoti hai (manual 'npm run deploy' ke liye).
+// appId: the bot's real Application ID (it comes from client.application.id after login).
+// If it is not given, CLIENT_ID from .env is used (for the manual 'npm run deploy').
 async function registerCommands(appId = clientId) {
   const commands = [];
   const commandsPath = path.join(__dirname, '..', 'commands');
@@ -19,7 +19,7 @@ async function registerCommands(appId = clientId) {
   }
 
   const rest = new REST({ version: '10' }).setToken(token);
-  // Guild (server) commands turant update hote hain
+  // Guild (server) commands update instantly
   await rest.put(Routes.applicationGuildCommands(appId, guildId), { body: commands });
   return commands.length;
 }

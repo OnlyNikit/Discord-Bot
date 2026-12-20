@@ -1,6 +1,6 @@
 // ============================================================
-// xpService.js  -  XP dene ka EK hi tareeka. Har jagah (checkin, goal, challenge, quiz)
-// yahi function use hota hai, taaki hisaab hamesha sahi rahe.
+// xpService.js  -  The ONE way XP is given. Every place (check-in, goal, challenge, quiz)
+// uses these functions, so the numbers always stay correct.
 //
 // items = [{ amount: 10, reason: 'Daily check-in', source: 'checkin', ref? }, ...]
 // ============================================================
@@ -19,18 +19,19 @@ async function awardXP(discordId, items, dateKey = getDateKey()) {
     return { total: 0, xp, level: getLevelInfo(xp).level, leveledUp: false };
   }
 
-  // 1) Har XP ka record
+  // 1) A record for every XP given
   await XPLog.insertMany(
     valid.map((i) => ({
       discordId, amount: i.amount, reason: i.reason, source: i.source, dateKey, ref: i.ref || null,
     }))
   );
 
-  // 2) User ka total XP (atomic $inc - ek saath do updates mein bhi galat nahi hota)
+  // 2) The user's total XP (an atomic $inc - stays correct even if two updates happen together)
   const quizTotal = valid.filter((i) => i.source === 'quiz').reduce((s, i) => s + i.amount, 0);
+  const lcTotal = valid.filter((i) => i.source === 'leetcode').reduce((s, i) => s + i.amount, 0);
   const user = await User.findOneAndUpdate(
     { discordId },
-    { $inc: { xp: total, quizPoints: quizTotal } },
+    { $inc: { xp: total, quizPoints: quizTotal, lcPoints: lcTotal } },
     { new: true }
   );
 
@@ -39,7 +40,7 @@ async function awardXP(discordId, items, dateKey = getDateKey()) {
   return { total, xp: user.xp, level: newLevel, leveledUp: newLevel > oldLevel };
 }
 
-// Admin ne galti se zyada XP diya ho toh wapas lene ke liye. XP 0 se neeche nahi jaata.
+// Used to take back XP that was given by mistake. XP never goes below 0.
 async function deductXP(discordId, amount, reason, ref = null, dateKey = getDateKey()) {
   const user = await User.findOne({ discordId }).lean();
   const current = (user && user.xp) || 0;
@@ -47,7 +48,7 @@ async function deductXP(discordId, amount, reason, ref = null, dateKey = getDate
 
   if (removed <= 0) return { removed: 0, xp: current, level: getLevelInfo(current).level };
 
-  // Negative entry XPLog mein jaati hai, taaki weekly/monthly XP bhi sahi rahe
+  // A negative entry goes into the XPLog, so weekly/monthly XP also stays correct
   await XPLog.create({ discordId, amount: -removed, reason, source: 'manual', dateKey, ref });
   const updated = await User.findOneAndUpdate({ discordId }, { $inc: { xp: -removed } }, { new: true });
   return { removed, xp: updated.xp, level: getLevelInfo(updated.xp).level };

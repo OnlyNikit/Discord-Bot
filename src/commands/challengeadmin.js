@@ -1,5 +1,5 @@
 // ============================================================
-// /challengeadmin create | end  -  Sirf admins. Challenges banao/band karo.
+// /challengeadmin create | end  -  Admins only. Create or end challenges.
 // ============================================================
 const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
 const { isValidObjectId } = require('mongoose');
@@ -11,22 +11,22 @@ const { getDateKey, shiftDateKey } = require('../utils/dates');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('challengeadmin')
-    .setDescription('Admin: challenges banao ya band karo')
+    .setDescription('Admin: create or end challenges')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addSubcommand((s) =>
-      s.setName('create').setDescription('Naya challenge banao')
-        .addStringOption((o) => o.setName('name').setDescription('Naam (e.g. 7-Day Python Challenge)').setRequired(true).setMaxLength(80))
-        .addIntegerOption((o) => o.setName('target_days').setDescription('Kitne din check-in karna hai').setRequired(true).setMinValue(2).setMaxValue(60))
-        .addIntegerOption((o) => o.setName('window_days').setDescription('Kitne din ke andar poora karna hai').setRequired(true).setMinValue(2).setMaxValue(90))
+      s.setName('create').setDescription('Create a new challenge')
+        .addStringOption((o) => o.setName('name').setDescription('Name (e.g. 7-Day Python Challenge)').setRequired(true).setMaxLength(80))
+        .addIntegerOption((o) => o.setName('target_days').setDescription('How many days of check-ins are needed').setRequired(true).setMinValue(2).setMaxValue(60))
+        .addIntegerOption((o) => o.setName('window_days').setDescription('Days from today to finish it').setRequired(true).setMinValue(2).setMaxValue(90))
         .addStringOption((o) =>
-          o.setName('track').setDescription('Kaun sa track (default: Any)')
+          o.setName('track').setDescription('Which track (default: Any)')
             .addChoices({ name: 'Any', value: 'Any' }, ...config.tracks.map((t) => ({ name: t, value: t })))
         )
-        .addStringOption((o) => o.setName('description').setDescription('Chhota description').setMaxLength(200))
+        .addStringOption((o) => o.setName('description').setDescription('Short description').setMaxLength(200))
     )
     .addSubcommand((s) =>
-      s.setName('end').setDescription('Challenge band karo')
-        .addStringOption((o) => o.setName('challenge').setDescription('Kaun sa challenge').setRequired(true).setAutocomplete(true))
+      s.setName('end').setDescription('End a challenge')
+        .addStringOption((o) => o.setName('challenge').setDescription('Which challenge').setRequired(true).setAutocomplete(true))
     ),
 
   async autocomplete(interaction) {
@@ -42,7 +42,7 @@ module.exports = {
       const targetDays = interaction.options.getInteger('target_days');
       const windowDays = interaction.options.getInteger('window_days');
       if (windowDays < targetDays) {
-        return interaction.reply({ content: '❌ window_days, target_days se kam nahi ho sakta.', flags: MessageFlags.Ephemeral });
+        return interaction.reply({ content: '❌ window_days cannot be smaller than target_days.', flags: MessageFlags.Ephemeral });
       }
       const today = getDateKey();
       const c = await Challenge.create({
@@ -57,22 +57,22 @@ module.exports = {
       const embed = new EmbedBuilder()
         .setTitle(`🏁 New Challenge: ${c.name}`)
         .setColor(0xe67e22)
-        .setDescription(c.description || 'Shamil ho jao aur roz check-in karo!')
+        .setDescription(c.description || 'Join in and check in every day!')
         .addFields(
           { name: 'Track', value: c.track, inline: true },
           { name: 'Target', value: `${c.targetDays} check-in days`, inline: true },
           { name: 'Deadline', value: c.endDate, inline: true },
           { name: 'Reward', value: `+${config.xp.challengeComplete} XP`, inline: true }
         )
-        .setFooter({ text: '/challenge join se join karo' });
+        .setFooter({ text: 'Use /challenge join to join' });
       return interaction.reply({ embeds: [embed] });
     }
 
     // end
     const id = interaction.options.getString('challenge');
-    if (!isValidObjectId(id)) return interaction.reply({ content: '❌ List mein se challenge chuno.', flags: MessageFlags.Ephemeral });
+    if (!isValidObjectId(id)) return interaction.reply({ content: '❌ Pick a challenge from the list.', flags: MessageFlags.Ephemeral });
     const c = await Challenge.findByIdAndUpdate(id, { active: false });
-    if (!c) return interaction.reply({ content: '❌ Challenge nahi mila.', flags: MessageFlags.Ephemeral });
-    await interaction.reply({ content: `🛑 Challenge **${c.name}** band kar diya gaya.` });
+    if (!c) return interaction.reply({ content: '❌ Challenge not found.', flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: `🛑 The challenge **${c.name}** has been ended.` });
   },
 };

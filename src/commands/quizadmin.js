@@ -1,10 +1,10 @@
 // ============================================================
-// /quizadmin add | generate | review | bank  -  Sirf admins.
-//  add      : khud ek question add karo (seedha approved)
-//  generate : Gemini AI se DRAFT questions banwao
-//  review   : drafts ek-ek karke dekho -> Approve / Reject
-//  bank     : question bank ki ginti
-// AI ke questions review ke baad hi students ko dikhte hain.
+// /quizadmin add | generate | review | bank  -  Admins only.
+//  add      : add one question yourself (it is approved right away)
+//  generate : ask Gemini AI to write DRAFT questions
+//  review   : look at the drafts one by one -> Approve / Reject
+//  bank     : counts of the question bank
+// AI questions reach students only after you review them.
 // ============================================================
 const {
   SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
@@ -26,8 +26,8 @@ function draftEmbed(q, i, n) {
   return new EmbedBuilder()
     .setColor(0x9b59b6)
     .setTitle(`📝 Review ${i + 1}/${n} • ${q.domain} / ${q.topic} • ${q.difficulty}`)
-    .setDescription(`${q.question}\n\n${opts}\n\n💡 ${q.explanation || '(explanation nahi)'}`)
-    .setFooter({ text: `Source: ${q.source} • Galat lage toh Reject karo` });
+    .setDescription(`${q.question}\n\n${opts}\n\n💡 ${q.explanation || '(no explanation)'}`)
+    .setFooter({ text: `Source: ${q.source} • Reject it if it looks wrong` });
 }
 
 const reviewRow = () =>
@@ -40,38 +40,38 @@ const reviewRow = () =>
 
 const reviewSummary = (approved, rejected, left) =>
   new EmbedBuilder().setColor(0x2ecc71).setTitle('✅ Review Done')
-    .setDescription(`Approved: **${approved}** • Rejected: **${rejected}** • Baaki drafts: **${left}**`);
+    .setDescription(`Approved: **${approved}** • Rejected: **${rejected}** • Drafts left: **${left}**`);
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('quizadmin')
-    .setDescription('Admin: quiz questions manage karo')
+    .setDescription('Admin: manage the quiz questions')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addSubcommand((s) =>
-      s.setName('add').setDescription('Ek question add karo')
+      s.setName('add').setDescription('Add one question')
         .addStringOption((o) => o.setName('domain').setDescription('Domain').setRequired(true).addChoices(...domainChoices))
         .addStringOption((o) => o.setName('topic').setDescription('Topic (e.g. React Hooks)').setRequired(true).setMaxLength(60))
         .addStringOption((o) => o.setName('difficulty').setDescription('Difficulty').setRequired(true).addChoices(...difficultyChoices))
-        .addStringOption((o) => o.setName('question').setDescription('Sawal').setRequired(true).setMinLength(10).setMaxLength(300))
+        .addStringOption((o) => o.setName('question').setDescription('The question').setRequired(true).setMinLength(10).setMaxLength(300))
         .addStringOption((o) => o.setName('option_a').setDescription('Option A').setRequired(true).setMaxLength(100))
         .addStringOption((o) => o.setName('option_b').setDescription('Option B').setRequired(true).setMaxLength(100))
         .addStringOption((o) => o.setName('option_c').setDescription('Option C').setRequired(true).setMaxLength(100))
         .addStringOption((o) => o.setName('option_d').setDescription('Option D').setRequired(true).setMaxLength(100))
         .addStringOption((o) =>
-          o.setName('correct').setDescription('Sahi option').setRequired(true)
+          o.setName('correct').setDescription('The correct option').setRequired(true)
             .addChoices(...LETTERS.map((L, i) => ({ name: L, value: String(i) })))
         )
-        .addStringOption((o) => o.setName('explanation').setDescription('Jawab kyun sahi hai (optional)').setMaxLength(300))
+        .addStringOption((o) => o.setName('explanation').setDescription('Why the answer is correct (optional)').setMaxLength(300))
     )
     .addSubcommand((s) =>
-      s.setName('generate').setDescription('Gemini AI se draft questions banao')
+      s.setName('generate').setDescription('Create draft questions with Gemini AI')
         .addStringOption((o) => o.setName('domain').setDescription('Domain').setRequired(true).addChoices(...domainChoices))
         .addStringOption((o) => o.setName('topic').setDescription('Topic (e.g. CSS Flexbox)').setRequired(true).setMaxLength(60))
         .addStringOption((o) => o.setName('difficulty').setDescription('Difficulty').setRequired(true).addChoices(...difficultyChoices))
-        .addIntegerOption((o) => o.setName('count').setDescription('Kitne sawal (1-10, default 5)').setMinValue(1).setMaxValue(10))
+        .addIntegerOption((o) => o.setName('count').setDescription('How many questions (1-10, default 5)').setMinValue(1).setMaxValue(10))
     )
-    .addSubcommand((s) => s.setName('review').setDescription('AI drafts dekhkar approve/reject karo'))
-    .addSubcommand((s) => s.setName('bank').setDescription('Question bank ki ginti')),
+    .addSubcommand((s) => s.setName('review').setDescription('Check AI drafts and approve or reject them'))
+    .addSubcommand((s) => s.setName('bank').setDescription('Question bank counts')),
 
   async execute(interaction) {
     if (!(await requireAdmin(interaction))) return;
@@ -82,7 +82,7 @@ module.exports = {
     if (sub === 'add') {
       const options = ['option_a', 'option_b', 'option_c', 'option_d'].map((k) => interaction.options.getString(k).trim());
       if (new Set(options.map((o) => o.toLowerCase())).size !== 4) {
-        return interaction.reply({ content: '❌ Chaaron options alag-alag hone chahiye.', flags: ephemeral });
+        return interaction.reply({ content: '❌ All four options must be different.', flags: ephemeral });
       }
       const q = await Question.create({
         domain: interaction.options.getString('domain'),
@@ -96,13 +96,13 @@ module.exports = {
         source: 'manual',
         createdBy: interaction.user.id,
       });
-      return interaction.reply({ content: `✅ Question add ho gaya (**${q.domain} / ${q.topic}**).`, flags: ephemeral });
+      return interaction.reply({ content: `✅ The question was added (**${q.domain} / ${q.topic}**).`, flags: ephemeral });
     }
 
     // ---------- GENERATE ----------
     if (sub === 'generate') {
       if (!config.geminiApiKey) {
-        return interaction.reply({ content: '❌ `GEMINI_API_KEY` set nahi hai. Hosting ke Environment mein add karo (README dekho).', flags: ephemeral });
+        return interaction.reply({ content: '❌ The bot could not find `GEMINI_API_KEY`. Check: (1) the name in the Environment is exactly `GEMINI_API_KEY`, (2) the value has no spaces or quotes and you saved it, (3) you Restarted the bot AFTER that. After the restart, the logs should show `Gemini key ✅ set`.', flags: ephemeral });
       }
       await interaction.deferReply({ flags: ephemeral });
 
@@ -116,18 +116,18 @@ module.exports = {
         items = await generateQuestions({ domain, topic, difficulty, count });
       } catch (err) {
         console.error('Gemini error:', err.message);
-        return interaction.editReply(`❌ AI se questions nahi bane: ${err.message}`);
+        return interaction.editReply(`❌ Could not create the questions: ${err.message}`);
       }
-      if (!items.length) return interaction.editReply('❌ AI ke sawal sahi format mein nahi aaye. Dobara try karo.');
+      if (!items.length) return interaction.editReply('❌ The AI answers were not in the right format. Please try again.');
 
       await Question.insertMany(items.map((it) => ({ ...it, domain, topic, difficulty, status: 'draft', source: 'ai', createdBy: interaction.user.id })));
-      return interaction.editReply(`✅ **${items.length}** draft questions bane (${domain} / ${topic}). Ab \`/quizadmin review\` se dekhkar approve karo.`);
+      return interaction.editReply(`✅ **${items.length}** draft questions were created (${domain} / ${topic}). Now check them with \`/quizadmin review\` and approve.`);
     }
 
     // ---------- BANK ----------
     if (sub === 'bank') {
       const rows = await Question.aggregate([{ $group: { _id: { domain: '$domain', status: '$status' }, n: { $sum: 1 } } }]);
-      if (!rows.length) return interaction.reply({ content: 'Question bank abhi khaali hai.', flags: ephemeral });
+      if (!rows.length) return interaction.reply({ content: 'The question bank is empty for now.', flags: ephemeral });
       const map = {};
       for (const r of rows) {
         map[r._id.domain] = map[r._id.domain] || { approved: 0, draft: 0, rejected: 0 };
@@ -139,7 +139,7 @@ module.exports = {
 
     // ---------- REVIEW ----------
     const drafts = await Question.find({ status: 'draft' }).sort({ createdAt: 1 }).limit(20);
-    if (!drafts.length) return interaction.reply({ content: 'Koi draft review ke liye nahi hai. 🎉', flags: ephemeral });
+    if (!drafts.length) return interaction.reply({ content: 'There are no drafts to review. 🎉', flags: ephemeral });
 
     const n = drafts.length;
     let approved = 0;

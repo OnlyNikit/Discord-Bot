@@ -1,7 +1,7 @@
 // ============================================================
-// permissions.js  -  Admin commands ke liye permission check.
-// Commands pe setDefaultMemberPermissions bhi laga hai (Discord UI mein hide hoti hain),
-// ye uska doosra safety layer hai.
+// permissions.js  -  Permission check for the admin commands.
+// The commands also use setDefaultMemberPermissions (Discord hides them from other members).
+// This is the second layer of safety.
 // ============================================================
 const { PermissionFlagsBits, MessageFlags } = require('discord.js');
 
@@ -9,11 +9,11 @@ function isAdmin(interaction) {
   return Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild));
 }
 
-// Admin nahi hai toh reply karke false deta hai
+// If the person is not an admin, it replies and returns false
 async function requireAdmin(interaction) {
   if (isAdmin(interaction)) return true;
   await interaction.reply({
-    content: '🚫 Ye command sirf admins/moderators (Manage Server permission) ke liye hai.',
+    content: '🚫 This command is only for admins/moderators (the Manage Server permission is needed).',
     flags: MessageFlags.Ephemeral,
   });
   return false;

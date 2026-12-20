@@ -1,6 +1,6 @@
 // ============================================================
-// levels.js  -  XP se level nikalna. Level database mein save nahi hota,
-// hamesha total XP se calculate hota hai (config.js ke levels se).
+// levels.js  -  Working out the level from XP. The level is never saved in the database.
+// It is always calculated from the total XP (using the levels in config.js).
 // ============================================================
 const { levels, levelStep } = require('../config');
 
@@ -9,7 +9,7 @@ function getLevelInfo(xp = 0) {
   let level, floor, next;
 
   if (xp >= levels[last]) {
-    // Table khatam: har levelStep XP pe ek naya level
+    // The table has ended: a new level every levelStep XP
     const extra = Math.floor((xp - levels[last]) / levelStep);
     level = levels.length + extra;
     floor = levels[last] + extra * levelStep;

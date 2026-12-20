@@ -1,4 +1,4 @@
-// Warning.js - Moderator ke diye warnings.
+// Warning.js - Warnings given by moderators.
 const { Schema, model } = require('mongoose');
 
 module.exports = model(

@@ -1,8 +1,8 @@
 // ============================================================
-// /quiz start | stats  -  Domain / topic wise quiz (buttons ke saath).
-// Flow: sawal chuno -> ek-ek karke dikhao (A/B/C/D buttons, 30s timer)
-//       -> sahi/galat + explanation -> Next -> aakhir mein score + XP.
-// Quiz sirf user ko dikhta hai (ephemeral), taaki answers leak na hon.
+// /quiz start | stats  -  Domain / topic quiz (with buttons).
+// Flow: pick questions -> show them one by one (A/B/C/D buttons, 30s timer)
+//       -> right/wrong + explanation -> Next -> score and XP at the end.
+// The quiz is shown only to the user (ephemeral), so the answers do not leak.
 // ============================================================
 const {
   SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
@@ -20,9 +20,9 @@ const { checkBadges } = require('../services/badgeService');
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 const SECS = config.quiz.secondsPerQuestion;
-const activeQuizzes = new Set(); // ek user ke ek saath 2 quiz nahi
+const activeQuizzes = new Set(); // one person cannot run 2 quizzes at the same time
 
-// ---------- Buttons & Embeds ----------
+// ---------- Buttons and embeds ----------
 const answerRow = () =>
   new ActionRowBuilder().addComponents(
     LETTERS.map((L, i) => new ButtonBuilder().setCustomId(`quiz_a:${i}`).setLabel(L).setStyle(ButtonStyle.Primary))
@@ -39,18 +39,18 @@ function questionEmbed(q, i, n, domain) {
     .setColor(0x5865f2)
     .setTitle(`🧠 ${domain} • ${q.topic}`)
     .setDescription(`**Q${i + 1}/${n}** · ${q.difficulty.toUpperCase()}\n\n${q.question}\n\n${opts}`)
-    .setFooter({ text: `⏱️ ${SECS} second mein jawab do` });
+    .setFooter({ text: `⏱️ Answer within ${SECS} seconds` });
 }
 
 function feedbackEmbed(q, picked, correct) {
   const answer = `**${LETTERS[q.correctIndex]})** ${q.options[q.correctIndex]}`;
-  const head = picked === null ? '⏰ **Time khatam!**' : correct ? '✅ **Sahi jawab!**' : `❌ **Galat.** Tumne ${LETTERS[picked]} chuna.`;
+  const head = picked === null ? '⏰ **Time is up!**' : correct ? '✅ **Correct!**' : `❌ **Wrong.** You chose ${LETTERS[picked]}.`;
   return new EmbedBuilder()
     .setColor(correct ? 0x2ecc71 : 0xe74c3c)
-    .setDescription(`${head}\nSahi jawab: ${answer}${q.explanation ? `\n\n💡 ${q.explanation}` : ''}`);
+    .setDescription(`${head}\nCorrect answer: ${answer}${q.explanation ? `\n\n💡 ${q.explanation}` : ''}`);
 }
 
-// ---------- Quiz khatam: score save, XP do, summary banao ----------
+// ---------- The quiz is over: save the score, give XP, build the summary ----------
 async function finishQuiz({ userId, results, completed, domain, topic, alreadyCorrect }) {
   const xpToday = await getQuizXpToday(userId);
   const reward = calculateReward({ results, completed, alreadyCorrect, xpToday });
@@ -71,17 +71,17 @@ async function finishQuiz({ userId, results, completed, domain, topic, alreadyCo
   const badges = await checkBadges(userId);
 
   const lines = [`🎯 **Score: ${reward.correctCount}/${results.length}**`, `⭐ XP: **+${reward.awarded}**`];
-  if (reward.perfect) lines.push('🏆 Perfect score bonus mila!');
-  if (reward.capped) lines.push(`⚠️ Aaj ka quiz XP limit (${config.quiz.dailyXpCap}) poori ho gayi.`);
-  if (reward.newCorrectCount === 0) lines.push('ℹ️ Naye sawal sahi nahi hue, isliye XP nahi mila (purane sahi sawal pe dobara XP nahi).');
-  if (!completed) lines.push('ℹ️ Quiz beech mein chhoda, isliye completion bonus nahi.');
-  if (xp.leveledUp) lines.push(`🆙 **Level Up!** Ab Level ${xp.level}`);
-  for (const b of badges) lines.push(`${b.emoji} Naya badge: **${b.name}**`);
+  if (reward.perfect) lines.push('🏆 You got the perfect score bonus!');
+  if (reward.capped) lines.push(`⚠️ Today's quiz XP limit (${config.quiz.dailyXpCap}) has been reached.`);
+  if (reward.newCorrectCount === 0) lines.push('ℹ️ No new question was answered correctly, so no XP was given (no XP again for questions you already answered correctly).');
+  if (!completed) lines.push('ℹ️ You left the quiz midway, so there is no completion bonus.');
+  if (xp.leveledUp) lines.push(`🆙 **Level Up!** You are now Level ${xp.level}`);
+  for (const b of badges) lines.push(`${b.emoji} New badge: **${b.name}**`);
 
   return new EmbedBuilder().setColor(0xf1c40f).setTitle('📊 Quiz Complete').setDescription(lines.join('\n'));
 }
 
-// ---------- Quiz chalana ----------
+// ---------- Running the quiz ----------
 async function runQuiz(interaction, questions, domain, topic, alreadyCorrect) {
   const userId = interaction.user.id;
   const n = questions.length;
@@ -97,7 +97,7 @@ async function runQuiz(interaction, questions, domain, topic, alreadyCorrect) {
   for (let i = 0; i < n; i++) {
     const q = questions[i];
 
-    // 1) Jawab ka intezaar (SECS second)
+    // 1) Wait for the answer (SECS seconds)
     let click = null;
     let picked = null;
     try {
@@ -108,7 +108,7 @@ async function runQuiz(interaction, questions, domain, topic, alreadyCorrect) {
       });
       picked = Number(click.customId.split(':')[1]);
     } catch {
-      // time khatam -> galat maana jayega
+      // time ran out -> it counts as wrong
     }
 
     const correct = picked === q.correctIndex;
@@ -116,7 +116,7 @@ async function runQuiz(interaction, questions, domain, topic, alreadyCorrect) {
     const fb = feedbackEmbed(q, picked, correct);
     const isLast = i === n - 1;
 
-    // 2) Aakhri sawal: feedback + summary ek saath
+    // 2) The last question: feedback and summary together
     if (isLast) {
       const summary = await finishQuiz({ userId, results, completed: true, domain, topic, alreadyCorrect });
       const payload = { embeds: [fb, summary], components: [] };
@@ -125,12 +125,12 @@ async function runQuiz(interaction, questions, domain, topic, alreadyCorrect) {
       return;
     }
 
-    // 3) Feedback + Next button
+    // 3) Feedback + the Next button
     const payload = { embeds: [fb], components: [nextRow()] };
     if (click) await click.update(payload);
     else await interaction.editReply(payload).catch(() => {});
 
-    // 4) Next ka intezaar (agar chhod diya toh quiz yahin khatam)
+    // 4) Wait for Next (if the person leaves, the quiz ends here)
     let nx;
     try {
       nx = await msg.awaitMessageComponent({
@@ -152,20 +152,20 @@ module.exports = {
     .setName('quiz')
     .setDescription('Topic / domain quiz')
     .addSubcommand((s) =>
-      s.setName('start').setDescription('Quiz shuru karo')
+      s.setName('start').setDescription('Start a quiz')
         .addStringOption((o) =>
           o.setName('domain').setDescription('Domain').setRequired(true)
             .addChoices(...config.tracks.map((t) => ({ name: t, value: t })))
         )
-        .addStringOption((o) => o.setName('topic').setDescription('Topic (optional, na chuno toh mixed)').setAutocomplete(true))
+        .addStringOption((o) => o.setName('topic').setDescription('Topic (optional; skip it for a mix)').setAutocomplete(true))
         .addIntegerOption((o) =>
-          o.setName('questions').setDescription(`Kitne sawal (1-${config.quiz.maxQuestions})`)
+          o.setName('questions').setDescription(`How many questions (1-${config.quiz.maxQuestions})`)
             .setMinValue(1).setMaxValue(config.quiz.maxQuestions)
         )
     )
-    .addSubcommand((s) => s.setName('stats').setDescription('Apne quiz stats dekho')),
+    .addSubcommand((s) => s.setName('stats').setDescription('See your quiz stats')),
 
-  // Topic suggestions: selected domain ke approved questions ke topics
+  // Topic suggestions: the topics of approved questions in the selected domain
   async autocomplete(interaction) {
     const focused = interaction.options.getFocused(true);
     if (focused.name !== 'topic') return interaction.respond([]);
@@ -194,11 +194,11 @@ module.exports = {
         { $sort: { points: -1 } },
       ]);
       if (!byDomain.length) {
-        return interaction.reply({ content: 'Abhi tak koi quiz nahi khela. `/quiz start` se shuru karo! 🧠', flags: MessageFlags.Ephemeral });
+        return interaction.reply({ content: 'You have not played any quiz yet. Start with `/quiz start`! 🧠', flags: MessageFlags.Ephemeral });
       }
       const totalQ = byDomain.reduce((s, d) => s + d.total, 0);
       const totalC = byDomain.reduce((s, d) => s + d.correct, 0);
-      const lines = byDomain.map((d) => `**${d._id}** — ${d.quizzes} quiz • ${Math.round((d.correct / d.total) * 100)}% accuracy • 🧠 ${d.points} pts`);
+      const lines = byDomain.map((d) => `**${d._id}** — ${d.quizzes} quizzes • ${Math.round((d.correct / d.total) * 100)}% accuracy • 🧠 ${d.points} pts`);
       const embed = new EmbedBuilder()
         .setTitle('🧠 Your Quiz Stats')
         .setColor(0x5865f2)
@@ -213,7 +213,7 @@ module.exports = {
 
     // ---------- START ----------
     if (activeQuizzes.has(userId)) {
-      return interaction.reply({ content: '⏳ Tumhara ek quiz pehle se chal raha hai. Pehle usse poora karo.', flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: '⏳ You already have a quiz running. Finish it first.', flags: MessageFlags.Ephemeral });
     }
 
     const domain = interaction.options.getString('domain');
@@ -224,7 +224,7 @@ module.exports = {
     const picked = await pickQuestions({ domain, topic, count, discordId: userId });
     if (!picked.length) {
       return interaction.reply({
-        content: `❌ **${domain}${topic ? ' / ' + topic : ''}** ke abhi approved questions nahi hain. Kisi aur topic try karo ya admin se questions add karwao.`,
+        content: `❌ There are no approved questions yet for **${domain}${topic ? ' / ' + topic : ''}**. Try another topic or ask an admin to add questions.`,
         flags: MessageFlags.Ephemeral,
       });
     }

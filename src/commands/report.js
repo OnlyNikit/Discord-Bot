@@ -1,4 +1,4 @@
-// /report - Koi bhi member kisi problem ya member ko mods ke paas report kar sakta hai.
+// /report - Any member can report a problem or a member to the mods.
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
 const Report = require('../models/Report');
 const { sendModLog } = require('../utils/modLog');
@@ -6,16 +6,16 @@ const { sendModLog } = require('../utils/modLog');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('report')
-    .setDescription('Koi problem ya member report karo (sirf mods dekhenge)')
-    .addStringOption((o) => o.setName('reason').setDescription('Kya problem hai?').setRequired(true).setMinLength(10).setMaxLength(500))
-    .addUserOption((o) => o.setName('user').setDescription('Kis member ke baare mein (optional)')),
+    .setDescription('Report a problem or a member (only mods will see it)')
+    .addStringOption((o) => o.setName('reason').setDescription('What is the problem?').setRequired(true).setMinLength(10).setMaxLength(500))
+    .addUserOption((o) => o.setName('user').setDescription('The member you are reporting (optional)')),
 
   async execute(interaction) {
     const target = interaction.options.getUser('user');
     const reason = interaction.options.getString('reason');
 
     if (target && (target.bot || target.id === interaction.user.id)) {
-      return interaction.reply({ content: '❌ Khud ko ya bot ko report nahi kar sakte.', flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: '❌ You cannot report yourself or a bot.', flags: MessageFlags.Ephemeral });
     }
 
     const last = await Report.findOne().sort({ reportNo: -1 }).lean();
@@ -35,6 +35,6 @@ module.exports = {
         )
     );
 
-    await interaction.reply({ content: `✅ Report **#${reportNo}** mods ko bhej diya gaya. Shukriya!`, flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: `✅ Report **#${reportNo}** was sent to the mods. Thank you!`, flags: MessageFlags.Ephemeral });
   },
 };

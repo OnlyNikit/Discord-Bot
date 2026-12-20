@@ -1,7 +1,7 @@
 // ============================================================
 // /goal create | update | view  -  Personal goals.
-// Rules (config.js mein badal sakte ho): max 3 active goals, min 7 din, min target 5,
-// din mein ek hi update (max 3 progress), complete hone pe XP (ek baar).
+// Rules (you can change them in config.js): max 3 active goals, at least 7 days, at least 5 as target,
+// only one update per day, and XP is given when a goal is completed (once).
 // ============================================================
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
 const { isValidObjectId } = require('mongoose');
@@ -16,7 +16,7 @@ const { checkBadges } = require('../services/badgeService');
 const g = config.goals;
 const ephemeral = MessageFlags.Ephemeral;
 
-// Deadline nikal chuke goals ko "expired" mark karo
+// Goals whose deadline has passed are marked "expired"
 async function expireOld(discordId) {
   await Goal.updateMany({ discordId, status: 'active', endDate: { $lt: getDateKey() } }, { status: 'expired' });
 }
@@ -28,25 +28,25 @@ function daysLeft(endDate) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('goal')
-    .setDescription('Apne learning goals')
+    .setDescription('Your learning goals')
     .addSubcommand((s) =>
-      s.setName('create').setDescription('Naya goal banao')
+      s.setName('create').setDescription('Create a new goal')
         .addStringOption((o) => o.setName('title').setDescription('Goal (e.g. Complete React Basics)').setRequired(true).setMaxLength(100))
-        .addIntegerOption((o) => o.setName('days').setDescription(`Kitne din mein (${g.minDays}-${g.maxDays})`).setRequired(true).setMinValue(g.minDays).setMaxValue(g.maxDays))
-        .addIntegerOption((o) => o.setName('target').setDescription(`Kitne topics/steps (${g.minTarget}-${g.maxTarget})`).setRequired(true).setMinValue(g.minTarget).setMaxValue(g.maxTarget))
+        .addIntegerOption((o) => o.setName('days').setDescription(`Within how many days (${g.minDays}-${g.maxDays})`).setRequired(true).setMinValue(g.minDays).setMaxValue(g.maxDays))
+        .addIntegerOption((o) => o.setName('target').setDescription(`How many topics/steps (${g.minTarget}-${g.maxTarget})`).setRequired(true).setMinValue(g.minTarget).setMaxValue(g.maxTarget))
         .addStringOption((o) =>
-          o.setName('type').setDescription('Goal ka type (project complete karne pe Builder badge)')
+          o.setName('type').setDescription('Goal type (a completed project earns the Builder badge)')
             .addChoices({ name: 'Learning', value: 'learning' }, { name: 'Project', value: 'project' })
         )
     )
     .addSubcommand((s) =>
-      s.setName('update').setDescription('Goal ka progress badhao')
-        .addStringOption((o) => o.setName('goal').setDescription('Kaun sa goal').setRequired(true).setAutocomplete(true))
-        .addIntegerOption((o) => o.setName('amount').setDescription(`Kitna progress (1-${g.maxProgressPerUpdate}, default 1)`).setMinValue(1).setMaxValue(g.maxProgressPerUpdate))
+      s.setName('update').setDescription('Add progress to a goal')
+        .addStringOption((o) => o.setName('goal').setDescription('Which goal').setRequired(true).setAutocomplete(true))
+        .addIntegerOption((o) => o.setName('amount').setDescription(`How much progress (1-${g.maxProgressPerUpdate}, default 1)`).setMinValue(1).setMaxValue(g.maxProgressPerUpdate))
     )
-    .addSubcommand((s) => s.setName('view').setDescription('Apne goals dekho')),
+    .addSubcommand((s) => s.setName('view').setDescription('See your goals')),
 
-  // Goal chunte waqt suggestions
+  // Suggestions while you choose a goal
   async autocomplete(interaction) {
     const goals = await Goal.find({ discordId: interaction.user.id, status: 'active' }).limit(10);
     await interaction.respond(
@@ -64,7 +64,7 @@ module.exports = {
     if (sub === 'create') {
       const activeCount = await Goal.countDocuments({ discordId, status: 'active' });
       if (activeCount >= g.maxActive) {
-        return interaction.reply({ content: `❌ Ek saath max ${g.maxActive} active goals ho sakte hain. Pehle koi complete karo.`, flags: ephemeral });
+        return interaction.reply({ content: `❌ You can have at most ${g.maxActive} active goals at a time. Complete one first.`, flags: ephemeral });
       }
       const today = getDateKey();
       const days = interaction.options.getInteger('days');
@@ -85,7 +85,7 @@ module.exports = {
           { name: 'Duration', value: `${days} days`, inline: true },
           { name: 'Reward', value: `+${config.xp.goalComplete} XP on complete`, inline: true }
         )
-        .setFooter({ text: '/goal update se progress badhao (din mein ek hi baar)' });
+        .setFooter({ text: 'Use /goal update to add progress (once a day)' });
       return interaction.reply({ embeds: [embed] });
     }
 
@@ -94,14 +94,14 @@ module.exports = {
       const goalId = interaction.options.getString('goal');
       const amount = interaction.options.getInteger('amount') || 1;
       if (!isValidObjectId(goalId)) {
-        return interaction.reply({ content: '❌ List mein se goal chuno (type karte waqt suggestions aate hain).', flags: ephemeral });
+        return interaction.reply({ content: '❌ Pick a goal from the list (suggestions appear as you type).', flags: ephemeral });
       }
       const goal = await Goal.findOne({ _id: goalId, discordId, status: 'active' });
-      if (!goal) return interaction.reply({ content: '❌ Ye goal nahi mila ya active nahi hai.', flags: ephemeral });
+      if (!goal) return interaction.reply({ content: '❌ This goal was not found or is not active.', flags: ephemeral });
 
       const today = getDateKey();
       if (goal.lastUpdateDate === today) {
-        return interaction.reply({ content: '⏳ Is goal ka aaj ka update ho chuka hai. Kal phir update karna!', flags: ephemeral });
+        return interaction.reply({ content: '⏳ You already updated this goal today. Update it again tomorrow!', flags: ephemeral });
       }
 
       goal.progress = Math.min(goal.targetCount, goal.progress + amount);
@@ -119,9 +119,9 @@ module.exports = {
       if (completedNow) {
         const reward = await awardXP(discordId, [{ amount: config.xp.goalComplete, reason: `Goal complete: ${goal.title}`, source: 'goal', ref: String(goal._id) }]);
         lines.push(`\n🎉 **Goal complete!** +${config.xp.goalComplete} XP`);
-        if (reward.leveledUp) lines.push(`🆙 Level Up! Ab Level ${reward.level}`);
+        if (reward.leveledUp) lines.push(`🆙 Level Up! You are now Level ${reward.level}`);
         const badges = await checkBadges(discordId);
-        for (const b of badges) lines.push(`${b.emoji} Naya badge: **${b.name}**`);
+        for (const b of badges) lines.push(`${b.emoji} New badge: **${b.name}**`);
       }
       return interaction.reply({
         embeds: [new EmbedBuilder().setTitle(completedNow ? '🏁 Goal Completed' : '📈 Progress Updated').setColor(completedNow ? 0xf1c40f : 0x3498db).setDescription(lines.join('\n'))],
@@ -131,11 +131,11 @@ module.exports = {
     // ---------- VIEW ----------
     const goals = await Goal.find({ discordId }).sort({ createdAt: -1 }).limit(8);
     if (!goals.length) {
-      return interaction.reply({ content: 'Abhi koi goal nahi hai. `/goal create` se banao! 🎯', flags: ephemeral });
+      return interaction.reply({ content: 'You have no goals yet. Create one with `/goal create`! 🎯', flags: ephemeral });
     }
     const icon = { active: '🟢', completed: '✅', expired: '⌛' };
     const lines = goals.map((x) => {
-      const extra = x.status === 'active' ? `${daysLeft(x.endDate)} din baaki` : x.status;
+      const extra = x.status === 'active' ? `${daysLeft(x.endDate)} days left` : x.status;
       return `${icon[x.status]} **${x.title}** ${x.type === 'project' ? '💻' : ''}\n${progressBar(x.progress, x.targetCount)} ${x.progress}/${x.targetCount} • ${extra}`;
     });
     await interaction.reply({ embeds: [new EmbedBuilder().setTitle('🎯 Your Goals').setColor(0x3498db).setDescription(lines.join('\n\n'))] });

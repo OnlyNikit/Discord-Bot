@@ -1,6 +1,6 @@
 // ============================================================
-// modLog.js  -  Warn / report jaise logs mod-log channel mein bhejta hai.
-// MOD_LOG_CHANNEL_ID set nahi hai toh chup-chaap kuch nahi karta.
+// modLog.js  -  Sends logs (warn, report, etc.) to the mod-log channel.
+// If MOD_LOG_CHANNEL_ID is not set, it quietly does nothing.
 // ============================================================
 const { modLogChannelId } = require('../config');
 
@@ -10,7 +10,7 @@ async function sendModLog(client, embed) {
     const channel = await client.channels.fetch(modLogChannelId);
     if (channel) await channel.send({ embeds: [embed] });
   } catch (err) {
-    console.error('Mod log nahi bhej paya:', err.message);
+    console.error('Could not send the mod log:', err.message);
   }
 }
 

@@ -1,4 +1,4 @@
-// QuizAttempt.js - Har quiz attempt ka record.
+// QuizAttempt.js - A record of every quiz attempt.
 const { Schema, model } = require('mongoose');
 
 const attemptSchema = new Schema(
@@ -8,10 +8,10 @@ const attemptSchema = new Schema(
     topic: { type: String, default: 'Mixed' },
     total: { type: Number, required: true },
     correct: { type: Number, required: true },
-    quizPoints: { type: Number, default: 0 }, // is attempt se mila XP (cap ke baad)
+    quizPoints: { type: Number, default: 0 }, // XP earned from this attempt (after the daily cap)
     dateKey: { type: String, required: true },
     questionIds: { type: [Schema.Types.ObjectId], default: [] },
-    correctIds: { type: [Schema.Types.ObjectId], default: [] }, // sahi kiye hue sawal (dobara points nahi)
+    correctIds: { type: [Schema.Types.ObjectId], default: [] }, // questions answered correctly (no XP again)
   },
   { timestamps: true }
 );

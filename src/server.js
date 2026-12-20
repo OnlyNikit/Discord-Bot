@@ -1,9 +1,9 @@
 // ============================================================
-// server.js  -  Chhota sa web server (health check).
+// server.js  -  A tiny web server (health check).
 //
-// Kyun chahiye? Free hosting (jaise Render) "Web Service" se HTTP port
-// maangti hai, aur UptimeRobot jaise tools is URL ko ping karke bot ko
-// sone se bachate hain. Bot ke kaam pe iska koi asar nahi.
+// Why is it needed? Free hosts (like Render) ask a "Web Service" for an HTTP port,
+// and tools like UptimeRobot ping this URL to keep the bot awake.
+// It does not affect how the bot works.
 // ============================================================
 const http = require('http');
 const { port } = require('./config');
@@ -14,7 +14,7 @@ function startServer(client) {
     res.end(JSON.stringify({ status: 'ok', bot: client.isReady() ? 'online' : 'starting' }));
   });
 
-  server.listen(port, () => console.log(`🌐 Health server port ${port} pe chal raha hai`));
+  server.listen(port, () => console.log(`🌐 Health server is running on port ${port}`));
   return server;
 }
 

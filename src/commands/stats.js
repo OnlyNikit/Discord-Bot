@@ -1,5 +1,5 @@
 // ============================================================
-// /stats - Weekly progress, pichle hafte se comparison, XP, track-wise reported hours.
+// /stats - Weekly progress, comparison with last week, XP, track-wise reported hours.
 // ============================================================
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const CheckIn = require('../models/CheckIn');
@@ -18,7 +18,7 @@ async function xpInDays(discordId, keys) {
 }
 
 module.exports = {
-  data: new SlashCommandBuilder().setName('stats').setDescription('Apni learning analytics dekho'),
+  data: new SlashCommandBuilder().setName('stats').setDescription('See your learning analytics'),
 
   async execute(interaction) {
     await interaction.deferReply();
@@ -43,7 +43,7 @@ module.exports = {
     ]);
     const trackText = byTrack.length
       ? byTrack.map((t) => `${t._id}: ${t.days} days (${t.hours} reported hrs)`).join('\n')
-      : 'Abhi data nahi';
+      : 'No data yet';
 
     const xpThis = await xpInDays(id, thisWeekKeys);
     const xpLast = await xpInDays(id, lastWeekKeys);

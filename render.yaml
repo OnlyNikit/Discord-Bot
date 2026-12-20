@@ -1,4 +1,4 @@
-# Render Blueprint: GitHub repo connect karke "New > Blueprint" se deploy karo.
+# Render Blueprint: connect your GitHub repo and deploy with "New > Blueprint".
 services:
   - type: web
     name: codemate-bot

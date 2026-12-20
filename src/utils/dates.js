@@ -1,24 +1,24 @@
 // ============================================================
-// dates.js  -  Date se jude helper functions.
-// Hum date ko "YYYY-MM-DD" text (dateKey) ke roop mein rakhte hain,
-// kyunki streak aur leaderboard ke liye ye sabse aasaan hai.
+// dates.js  -  Helper functions for dates.
+// We keep a date as a "YYYY-MM-DD" text (a dateKey),
+// because that is the easiest form for streaks and leaderboards.
 // ============================================================
 const { timezone } = require('../config');
 
-// Aaj ki dateKey (IST ke hisaab se). Example: "2026-12-15"
+// Today's dateKey (in IST). Example: "2026-12-15"
 function getDateKey(date = new Date()) {
-  // 'en-CA' locale hamesha YYYY-MM-DD format deta hai
+  // The 'en-CA' locale always gives the YYYY-MM-DD format
   return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(date);
 }
 
-// Kisi dateKey se N din aage (+) ya peeche (-) ki dateKey
+// The dateKey that is N days later (+) or earlier (-)
 function shiftDateKey(key, days) {
   const d = new Date(key + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
-// Is hafte ke 7 din (Monday se Sunday). weeksAgo=1 matlab pichla hafta.
+// The 7 days of this week (Monday to Sunday). weeksAgo=1 means last week.
 function getWeekKeys(weeksAgo = 0) {
   const today = getDateKey();
   const d = new Date(today + 'T00:00:00Z');
@@ -27,7 +27,7 @@ function getWeekKeys(weeksAgo = 0) {
   return Array.from({ length: 7 }, (_, i) => shiftDateKey(monday, i));
 }
 
-// Is mahine ka prefix. Example: "2026-12"
+// This month's prefix. Example: "2026-12"
 function getMonthPrefix() {
   return getDateKey().slice(0, 7);
 }

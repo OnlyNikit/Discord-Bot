@@ -1,11 +1,11 @@
-// ChallengeEntry.js - Kaun se member ne kaun sa challenge join kiya aur kitna progress hua.
+// ChallengeEntry.js - Which member joined which challenge, and how far they are.
 const { Schema, model } = require('mongoose');
 
 const entrySchema = new Schema(
   {
     challengeId: { type: Schema.Types.ObjectId, ref: 'Challenge', required: true },
     discordId: { type: String, required: true },
-    days: { type: [String], default: [] }, // jin dinon ka check-in count hua
+    days: { type: [String], default: [] }, // the days whose check-ins counted
     completed: { type: Boolean, default: false },
     completedAt: Date,
   },

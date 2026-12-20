@@ -1,8 +1,8 @@
 // ============================================================
-// /leaderboard - Multiple categories, har row mein saari comparison stats:
-//   Lv (level) • ⭐ total XP • ⚡ is period ka XP • 🔥 streak • 📅 active days • 🧠 quiz points
-// Hours kisi bhi ranking mein use NAHI hote (verified nahi hote).
-// Barabari (tie) hone par same rank dikhta hai.
+// /leaderboard - Many categories. Every row shows all the comparison stats:
+//   Lv (level) • ⭐ total XP • ⚡ XP of this period • 🔥 streak • 📅 active days • 🧠 quiz points • 💻 LeetCode solved
+// Hours are NOT used in any ranking (they cannot be verified).
+// When there is a tie, the members share the same rank.
 // ============================================================
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const User = require('../models/User');
@@ -11,10 +11,11 @@ const XPLog = require('../models/XPLog');
 const { getDateKey, getWeekKeys, getMonthPrefix } = require('../utils/dates');
 const { getActiveStreak } = require('../utils/streak');
 const { getLevelInfo } = require('../utils/levels');
+const { lcSolved } = require('../utils/lcStats');
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
-// primary = main ranking basis, secondary = barabari hone par tie-break
+// primary = the main ranking basis, secondary = the tie-break when the main stat is equal
 const CATEGORIES = {
   xp:          { title: 'OVERALL XP',           window: null,    primary: 'totalXp',    secondary: 'days' },
   weekly:      { title: 'WEEKLY (Active Days)', window: 'week',  primary: 'days',       secondary: 'windowXp' },
@@ -24,6 +25,7 @@ const CATEGORIES = {
   consistency: { title: 'CONSISTENCY (Total Active Days)', window: null, primary: 'days', secondary: 'totalXp' },
   streak:      { title: 'CURRENT STREAK',       window: null,    primary: 'streak',     secondary: 'totalXp' },
   quiz:        { title: 'QUIZ POINTS',          window: null,    primary: 'quizPoints', secondary: 'totalXp' },
+  leetcode:    { title: 'LEETCODE SOLVED',      window: null,    primary: 'lcSolved',   secondary: 'totalXp' },
 };
 
 function buildFilter(window) {
@@ -56,35 +58,36 @@ async function loadRows(cat) {
       days: filter ? checkInMap.get(u.discordId) || 0 : u.totalCheckIns || 0,
       windowXp: filter ? xpMap.get(u.discordId) || 0 : totalXp,
       quizPoints: u.quizPoints || 0,
+      lcSolved: lcSolved(u),
     };
   });
 }
 
-// Row ka text: jo stat ranking ka basis hai wo bold
+// The text of one row: the stat that the ranking is based on is shown in bold
 function rowText(r, cat) {
   const seg = (key, text) => (cat.primary === key ? `**${text}**` : text);
   const parts = [`Lv ${r.level}`, seg('totalXp', `⭐ ${r.totalXp}`)];
   if (cat.window) parts.push(seg('windowXp', `⚡ +${r.windowXp}`));
-  parts.push(seg('streak', `🔥 ${r.streak}d`), seg('days', `📅 ${r.days}d`), seg('quizPoints', `🧠 ${r.quizPoints}`));
+  parts.push(seg('streak', `🔥 ${r.streak}d`), seg('days', `📅 ${r.days}d`), seg('quizPoints', `🧠 ${r.quizPoints}`), seg('lcSolved', `💻 ${r.lcSolved}`));
   return parts.join(' • ');
 }
 
-// "Aapke aage wale se kitna farak hai" ka text
+// The text for "how far you are from the person above you"
 function compareText(me, other, mode) {
-  const stats = [['totalXp', '⭐ XP'], ['streak', '🔥 streak'], ['days', '📅 days'], ['quizPoints', '🧠 quiz']];
+  const stats = [['totalXp', '⭐ XP'], ['streak', '🔥 streak'], ['days', '📅 days'], ['quizPoints', '🧠 quiz'], ['lcSolved', '💻 LeetCode']];
   const diffs = stats
     .map(([k, label]) => ({ label, d: mode === 'above' ? other[k] - me[k] : me[k] - other[k] }))
     .filter((x) => x.d !== 0)
     .map((x) => `${x.label} ${x.d > 0 ? '+' : ''}${x.d}`);
-  return diffs.length ? diffs.join(' • ') : 'Har stat barabar hai!';
+  return diffs.length ? diffs.join(' • ') : 'Every stat is equal!';
 }
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('leaderboard')
-    .setDescription('Ranking dekho')
+    .setDescription('See the rankings')
     .addStringOption((o) =>
-      o.setName('category').setDescription('Kaun si leaderboard? (default: Weekly)')
+      o.setName('category').setDescription('Which leaderboard? (default: Weekly)')
         .addChoices(
           { name: 'Overall XP', value: 'xp' },
           { name: 'Weekly (active days)', value: 'weekly' },
@@ -93,7 +96,8 @@ module.exports = {
           { name: 'Daily (today)', value: 'daily' },
           { name: 'Consistency (total active days)', value: 'consistency' },
           { name: 'Current Streak', value: 'streak' },
-          { name: 'Quiz Points', value: 'quiz' }
+          { name: 'Quiz Points', value: 'quiz' },
+          { name: 'LeetCode Solved', value: 'leetcode' }
         )
     ),
 
@@ -105,16 +109,16 @@ module.exports = {
 
     let rows = await loadRows(cat);
 
-    // Sirf wahi dikhao jinke paas is category mein kuch hai
+    // Show only the people who have something in this category
     rows = rows.filter((r) => r[cat.primary] > 0 || (cat.window && (r.days > 0 || r.windowXp > 0)));
     if (rows.length === 0) {
-      return interaction.editReply('Abhi is leaderboard mein koi nahi hai. Pehle `/checkin` karo! 🚀');
+      return interaction.editReply('Nobody is on this leaderboard yet. Do a `/checkin` first! 🚀');
     }
 
-    // Sort: primary, phir secondary
+    // Sort: primary first, then secondary
     rows.sort((a, b) => b[cat.primary] - a[cat.primary] || b[cat.secondary] - a[cat.secondary]);
 
-    // Rank: tie (primary aur secondary dono barabar) ho toh same rank
+    // Rank: if both primary and secondary are equal (a tie), the rank is the same
     rows.forEach((r, i) => {
       const prev = rows[i - 1];
       const tie = prev && prev[cat.primary] === r[cat.primary] && prev[cat.secondary] === r[cat.secondary];
@@ -126,32 +130,32 @@ module.exports = {
       return `${badge} <@${r.id}>\n┗ ${rowText(r, cat)}`;
     });
 
-    const legend = '`Lv`=Level  ⭐=Total XP  ⚡=Is period ka XP  🔥=Streak  📅=Active days  🧠=Quiz points';
+    const legend = '`Lv`=Level  ⭐=Total XP  ⚡=XP of this period  🔥=Streak  📅=Active days  🧠=Quiz points  💻=LeetCode solved';
 
     const embed = new EmbedBuilder()
       .setTitle(`🏆 ${cat.title} LEADERBOARD`)
       .setColor(0xf1c40f)
       .setDescription(legend + '\n\n' + lines.join('\n'));
 
-    // Tumhara rank + comparison
+    // Your rank + the comparison
     const me = rows.find((r) => r.id === interaction.user.id);
     if (!me) {
-      embed.setFooter({ text: 'Aap abhi is leaderboard mein nahi ho. /checkin karke shuru karo!' });
+      embed.setFooter({ text: 'You are not on this leaderboard yet. Start with /checkin!' });
     } else {
       embed.setFooter({ text: `Your Rank: #${me.rank} • Total ${rows.length} members` });
       const above = rows.filter((r) => r.rank < me.rank).pop();
       if (above) {
         embed.addFields({
-          name: '📊 Aapke aage wale se farak',
-          value: `<@${above.id}> (#${above.rank}) aapse aage hai:\n${compareText(me, above, 'above')}`,
+          name: '📊 Gap to the person above you',
+          value: `<@${above.id}> (#${above.rank}) is ahead of you:\n${compareText(me, above, 'above')}`,
         });
       } else {
         const below = rows.find((r) => r.rank > me.rank);
         embed.addFields({
-          name: '👑 Aap #1 par ho!',
+          name: '👑 You are #1!',
           value: below
-            ? `<@${below.id}> peeche hai. Aapki lead:\n${compareText(me, below, 'below')}`
-            : 'Abhi sirf aap hi ho. Doosron ko bulao! 😄',
+            ? `<@${below.id}> is behind you. Your lead:\n${compareText(me, below, 'below')}`
+            : 'Only you are here for now. Invite others! 😄',
         });
       }
     }

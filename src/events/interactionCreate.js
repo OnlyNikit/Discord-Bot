@@ -1,11 +1,11 @@
-// interactionCreate.js - Koi slash command ya autocomplete aaye toh ye pakadta hai
-// aur sahi command file ko chala deta hai.
+// interactionCreate.js - Catches every slash command and autocomplete request
+// and runs the right command file.
 const { Events, MessageFlags } = require('discord.js');
 
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
-    // Autocomplete: user type karte waqt suggestions (jaise quiz topic, goal list)
+    // Autocomplete: suggestions while the user is typing (like quiz topics or the goal list)
     if (interaction.isAutocomplete()) {
       const command = interaction.client.commands.get(interaction.commandName);
       if (command && command.autocomplete) {
@@ -27,7 +27,7 @@ module.exports = {
       await command.execute(interaction);
     } catch (error) {
       console.error(error);
-      const msg = { content: '❌ Kuch gadbad ho gayi. Thodi der baad try karo.', flags: MessageFlags.Ephemeral };
+      const msg = { content: '❌ Something went wrong. Please try again in a moment.', flags: MessageFlags.Ephemeral };
       if (interaction.replied || interaction.deferred) await interaction.followUp(msg).catch(() => {});
       else await interaction.reply(msg).catch(() => {});
     }

@@ -1,4 +1,4 @@
-// Question.js - Quiz question bank. status: draft (AI ne banaya) -> approved (admin ne dekha).
+// Question.js - The quiz question bank. status: draft (made by AI) -> approved (checked by an admin).
 const { Schema, model } = require('mongoose');
 
 const questionSchema = new Schema(

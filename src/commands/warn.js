@@ -1,4 +1,4 @@
-// /warn - Admin: member ko warning do (database mein save + DM + mod log).
+// /warn - Admin: warn a member (saved in the database + a DM + the mod log).
 const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
 const Warning = require('../models/Warning');
 const { requireAdmin } = require('../utils/permissions');
@@ -7,10 +7,10 @@ const { sendModLog } = require('../utils/modLog');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('warn')
-    .setDescription('Admin: member ko warning do')
+    .setDescription('Admin: warn a member')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-    .addUserOption((o) => o.setName('user').setDescription('Kise warn karna hai').setRequired(true))
-    .addStringOption((o) => o.setName('reason').setDescription('Wajah').setRequired(true).setMaxLength(300)),
+    .addUserOption((o) => o.setName('user').setDescription('Who to warn').setRequired(true))
+    .addStringOption((o) => o.setName('reason').setDescription('Reason').setRequired(true).setMaxLength(300)),
 
   async execute(interaction) {
     if (!(await requireAdmin(interaction))) return;
@@ -18,15 +18,15 @@ module.exports = {
     const target = interaction.options.getUser('user');
     const reason = interaction.options.getString('reason');
     if (target.bot || target.id === interaction.user.id) {
-      return interaction.reply({ content: '❌ Khud ko ya bot ko warn nahi kar sakte.', flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: '❌ You cannot warn yourself or a bot.', flags: MessageFlags.Ephemeral });
     }
 
     await Warning.create({ discordId: target.id, moderatorId: interaction.user.id, reason });
     const count = await Warning.countDocuments({ discordId: target.id });
 
-    // DM (member ke DM band ho sakte hain, isliye error ignore)
+    // A DM (the member may have DMs closed, so the error is ignored)
     const dmOk = await target
-      .send(`⚠️ Tumhe **${interaction.guild.name}** mein warning mili hai.\nWajah: ${reason}\nTotal warnings: ${count}`)
+      .send(`⚠️ You received a warning in **${interaction.guild.name}**.\nReason: ${reason}\nTotal warnings: ${count}`)
       .then(() => true)
       .catch(() => false);
 
@@ -39,8 +39,8 @@ module.exports = {
         { name: 'Total Warnings', value: `${count}`, inline: true },
         { name: 'Reason', value: reason }
       )
-      .setFooter({ text: dmOk ? 'Member ko DM bhej diya' : 'DM nahi ja paya (member ke DM band hain)' });
-    if (count >= 3) embed.setDescription('🚨 3+ warnings ho chuki hain. `/mute` ya kisi action par vichar karo.');
+      .setFooter({ text: dmOk ? 'A DM was sent to the member' : 'Could not send a DM (the member has DMs closed)' });
+    if (count >= 3) embed.setDescription('🚨 There are 3 or more warnings now. Think about `/mute` or another action.');
 
     await sendModLog(interaction.client, embed);
     await interaction.reply({ embeds: [embed] });

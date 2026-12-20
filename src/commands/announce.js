@@ -1,20 +1,20 @@
-// /announce - Admin: kisi channel mein sundar announcement bhejo.
+// /announce - Admin: send a nice announcement to a channel.
 const { SlashCommandBuilder, EmbedBuilder, ChannelType, PermissionFlagsBits, MessageFlags } = require('discord.js');
 const { requireAdmin } = require('../utils/permissions');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('announce')
-    .setDescription('Admin: announcement bhejo')
+    .setDescription('Admin: send an announcement')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-    .addStringOption((o) => o.setName('message').setDescription('Announcement ka text').setRequired(true).setMaxLength(1800))
+    .addStringOption((o) => o.setName('message').setDescription('The announcement text').setRequired(true).setMaxLength(1800))
     .addStringOption((o) => o.setName('title').setDescription('Title (optional)').setMaxLength(100))
     .addChannelOption((o) =>
-      o.setName('channel').setDescription('Kaun se channel mein (default: yahi channel)')
+      o.setName('channel').setDescription('Which channel (default: this channel)')
         .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
     )
     .addStringOption((o) =>
-      o.setName('ping').setDescription('Kisko ping karna hai')
+      o.setName('ping').setDescription('Who to ping')
         .addChoices({ name: '@everyone', value: 'everyone' }, { name: '@here', value: 'here' })
     ),
 
@@ -35,12 +35,12 @@ module.exports = {
       await channel.send({
         content: ping ? `@${ping}` : undefined,
         embeds: [embed],
-        // Sirf tabhi ping jab admin ne chuna ho
+        // Ping only when the admin chose to
         allowedMentions: ping ? { parse: ['everyone'] } : { parse: [] },
       });
     } catch (err) {
-      return interaction.reply({ content: `❌ Bhej nahi paya: bot ko ${channel} mein Send Messages permission chahiye.`, flags: MessageFlags.Ephemeral });
+      return interaction.reply({ content: `❌ Could not send it: the bot needs the Send Messages permission in ${channel}.`, flags: MessageFlags.Ephemeral });
     }
-    await interaction.reply({ content: `✅ Announcement ${channel} mein bhej di.`, flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: `✅ The announcement was sent to ${channel}.`, flags: MessageFlags.Ephemeral });
   },
 };

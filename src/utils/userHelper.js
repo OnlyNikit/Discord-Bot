@@ -1,5 +1,5 @@
 // ============================================================
-// userHelper.js  -  User ka record dhundo, na mile toh bana do.
+// userHelper.js  -  Find the user's record, or create it if it does not exist.
 // ============================================================
 const User = require('../models/User');
 

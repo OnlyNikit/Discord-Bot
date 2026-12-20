@@ -1,5 +1,5 @@
 // ============================================================
-// connect.js  -  MongoDB se connection banata hai.
+// connect.js  -  Connects to MongoDB.
 // ============================================================
 const mongoose = require('mongoose');
 const { mongoUri } = require('../config');

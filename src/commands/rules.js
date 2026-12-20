@@ -1,9 +1,9 @@
-// /rules - Server rules (config.js se aate hain).
+// /rules - The server rules (they come from config.js).
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { rules } = require('../config');
 
 module.exports = {
-  data: new SlashCommandBuilder().setName('rules').setDescription('Server rules dekho'),
+  data: new SlashCommandBuilder().setName('rules').setDescription('See the server rules'),
 
   async execute(interaction) {
     const embed = new EmbedBuilder()
