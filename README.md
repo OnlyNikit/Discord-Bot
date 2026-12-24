@@ -13,7 +13,7 @@ A Discord bot for learning communities. Stack: Node.js, discord.js, MongoDB (Mon
 ## Part A: Setup (do this before hosting)
 
 ### Step 1: Create the Discord bot
-1. Open https://discord.com/developers/applications → **New Application** → name it `CodeMate`.
+1. Open https://discord.com/developers/applications → **New Application** → name it `OrbitOS`.
 2. Go to the **Bot** tab → **Reset Token** → copy the token. This is `DISCORD_TOKEN`.
    ⚠️ The token is a password. Never share it or push it to GitHub. If it leaks, click Reset Token again.
 3. On the same **Bot** page, turn **Server Members Intent** **ON** and save. Without it the welcome message and bot startup will fail.
